@@ -67,3 +67,14 @@ export async function deleteProject(id: string) {
 const pending = new Map<string, Project>();
 export const stashProject = (p: Project) => pending.set(p.id, p);
 export const takeStashed = (id: string) => { const p = pending.get(id); pending.delete(id); return p || null; };
+
+/** Partners from the config file plus, when Supabase is set up, the public "partners" table */
+export async function listPartners(): Promise<import('@/config/partners').Partner[]> {
+  const { PARTNERS } = await import('@/config/partners');
+  const sb = supabase(); if (!sb) return PARTNERS;
+  try {
+    const { data, error } = await sb.from('partners').select('*').eq('active', true);
+    if (error || !data?.length) return PARTNERS;
+    return [...(data as any[]).map((d) => ({ ...d, templates: Array.isArray(d.templates) ? d.templates : [] })), ...PARTNERS.filter((p) => !p.demo)];
+  } catch { return PARTNERS; }
+}

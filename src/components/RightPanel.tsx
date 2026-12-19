@@ -1,4 +1,5 @@
 'use client';
+import { fromU, toU, uLen } from '@/lib/units';
 import { curFloor, findSel, useEditor, useLiveEdit } from '@/store/editor';
 import { t } from '@/lib/i18n';
 import { FLOORS, PROTO, protoName } from '@/lib/catalog';
@@ -39,13 +40,13 @@ export default function RightPanel() {
         </Section>
         <Section title={t('size')}>
           <div className="grid grid-cols-3 gap-2">
-            <NumField label={t('width')} unit="cm" value={cm(it.w)} onChange={(v) => upd((x) => { x.w = Math.max(.05, v / 100); })} onCommit={commit} />
-            <NumField label={t('depth')} unit="cm" value={cm(it.d)} onChange={(v) => upd((x) => { x.d = Math.max(.02, v / 100); })} onCommit={commit} />
-            <NumField label={t('height')} unit="cm" value={cm(it.h)} onChange={(v) => upd((x) => { x.h = Math.max(.01, v / 100); })} onCommit={commit} />
+            <NumField label={t('width')} unit={uLen()} value={toU(it.w)} onChange={(v) => upd((x) => { x.w = Math.max(.05, fromU(v)); })} onCommit={commit} />
+            <NumField label={t('depth')} unit={uLen()} value={toU(it.d)} onChange={(v) => upd((x) => { x.d = Math.max(.02, fromU(v)); })} onCommit={commit} />
+            <NumField label={t('height')} unit={uLen()} value={toU(it.h)} onChange={(v) => upd((x) => { x.h = Math.max(.01, fromU(v)); })} onCommit={commit} />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <NumField label={t('rotation')} unit="°" step={15} value={Math.round(it.rot)} onChange={(v) => upd((x) => { x.rot = ((v % 360) + 360) % 360; })} onCommit={commit} />
-            <NumField label={t('elevation')} unit="cm" value={cm(it.elev || 0)} onChange={(v) => upd((x) => { x.elev = Math.max(0, v / 100); })} onCommit={commit} />
+            <NumField label={t('elevation')} unit={uLen()} value={toU(it.elev || 0)} onChange={(v) => upd((x) => { x.elev = Math.max(0, fromU(v)); })} onCommit={commit} />
           </div>
           <ColorField label={t('colour')} value={it.color} onChange={(v) => upd((x) => { x.color = v; })} onCommit={commit} />
           {pr && <div className="flex items-center justify-between rounded-xl bg-paper px-3 py-2.5 text-sm dark:bg-paper-dark"><span className="text-ink-soft dark:text-slate-400">{t('vCost')}</span><b>{(+p.costs.furn[it.type] || 0).toLocaleString('en-US')} ₮</b></div>}
@@ -68,15 +69,15 @@ export default function RightPanel() {
         <Section title={t('wall')}>
           <p className="-mt-1 text-xs text-ink-soft dark:text-slate-400">{t('hintWall')}</p>
           <div className="grid grid-cols-3 gap-2">
-            <NumField label={t('length')} unit="cm" value={cm(v.L)} onChange={(val) => live((P, F) => {
-              const x = F.walls.find((q) => q.id === w.id); if (!x) return; const vv = wv(x), nl = Math.max(.2, val / 100), ex = x.x2, ey = x.y2, nx = x.x1 + vv.ux * nl, ny = x.y1 + vv.uy * nl;
+            <NumField label={t('length')} unit={uLen()} value={toU(v.L)} onChange={(val) => live((P, F) => {
+              const x = F.walls.find((q) => q.id === w.id); if (!x) return; const vv = wv(x), nl = Math.max(.2, fromU(val)), ex = x.x2, ey = x.y2, nx = x.x1 + vv.ux * nl, ny = x.y1 + vv.uy * nl;
               const ops = F.openings.filter((q) => q.wallId === x.id).map((q) => [q, q.t * vv.L] as [Opening, number]);
               for (const ww of F.walls) { if (Math.hypot(ww.x1 - ex, ww.y1 - ey) < 1e-4) { ww.x1 = nx; ww.y1 = ny; } if (Math.hypot(ww.x2 - ex, ww.y2 - ey) < 1e-4) { ww.x2 = nx; ww.y2 = ny; } }
               for (const r of F.rooms) r.points = r.points.map((pt) => (Math.hypot(pt[0] - ex, pt[1] - ey) < 1e-4 ? [nx, ny] : pt));
               for (const [q, s] of ops) q.t = clamp(s, q.width / 2, nl - q.width / 2) / nl;
             })} onCommit={commit} />
-            <NumField label={t('thickness')} unit="cm" value={cm(w.thickness)} onChange={(val) => upd((x) => { x.thickness = clamp(val / 100, .05, 1); })} onCommit={commit} />
-            <NumField label={t('height')} unit="cm" value={cm(w.height)} onChange={(val) => upd((x) => { x.height = clamp(val / 100, .3, 10); })} onCommit={commit} />
+            <NumField label={t('thickness')} unit={uLen()} value={toU(w.thickness)} onChange={(val) => upd((x) => { x.thickness = clamp(fromU(val), .05, 1); })} onCommit={commit} />
+            <NumField label={t('height')} unit={uLen()} value={toU(w.height)} onChange={(val) => upd((x) => { x.height = clamp(fromU(val), .3, 10); })} onCommit={commit} />
           </div>
           <ColorField label={t('colour')} value={w.color || '#f4f1ea'} onChange={(val) => upd((x) => { x.color = val; })} onCommit={commit} />
           <Btn kind="danger" onClick={() => actions.remove()}><Icon n="trash" size={16} />{t('deleteWall')}</Btn>
@@ -92,9 +93,9 @@ export default function RightPanel() {
         <Section title={op.type === 'door' ? t('door') : t('window')}>
           <p className="-mt-1 text-xs text-ink-soft dark:text-slate-400">{t('hintOpening')}</p>
           <div className="grid grid-cols-2 gap-2">
-            <NumField label={t('width')} unit="cm" value={cm(op.width)} onChange={(val) => upd((x) => { const L = g ? g.L : 5; x.width = clamp(val / 100, .3, L - .05); if (g) x.t = clamp(x.t * g.L, x.width / 2, g.L - x.width / 2) / g.L; })} onCommit={commit} />
-            <NumField label={t('height')} unit="cm" value={cm(op.height)} onChange={(val) => upd((x) => { x.height = clamp(val / 100, .2, 5); })} onCommit={commit} />
-            {op.type === 'window' && <NumField label={t('sill')} unit="cm" value={cm(op.sill)} onChange={(val) => upd((x) => { x.sill = clamp(val / 100, 0, 4); })} onCommit={commit} />}
+            <NumField label={t('width')} unit={uLen()} value={toU(op.width)} onChange={(val) => upd((x) => { const L = g ? g.L : 5; x.width = clamp(fromU(val), .3, L - .05); if (g) x.t = clamp(x.t * g.L, x.width / 2, g.L - x.width / 2) / g.L; })} onCommit={commit} />
+            <NumField label={t('height')} unit={uLen()} value={toU(op.height)} onChange={(val) => upd((x) => { x.height = clamp(fromU(val), .2, 5); })} onCommit={commit} />
+            {op.type === 'window' && <NumField label={t('sill')} unit={uLen()} value={toU(op.sill)} onChange={(val) => upd((x) => { x.sill = clamp(fromU(val), 0, 4); })} onCommit={commit} />}
           </div>
           {op.type === 'door' && <div className="grid grid-cols-2 gap-2"><Btn onClick={() => actions.flip(1)}><Icon n="flip" size={16} />{t('flipHinge')}</Btn><Btn onClick={() => actions.flip(2)}><Icon n="flip" size={16} />{t('flipSwing')}</Btn></div>}
           <Btn kind="danger" onClick={() => actions.remove()}><Icon n="trash" size={16} />{t('delete')}</Btn>
@@ -153,7 +154,7 @@ export default function RightPanel() {
       <Section title={`${f.name} · ${t('level')} ${lvS(baseOf(p, p.cur))} m`}>
         <div className="grid grid-cols-2 gap-2">
           <TextField label={t('name')} value={f.name} onChange={(v) => live((P, F) => { F.name = v || F.name; })} onCommit={commit} />
-          <NumField label={t('floorHeight')} unit="cm" value={cm(f.height)} onChange={(v) => live((P, F) => { F.height = clamp(v / 100, 2, 8); })} onCommit={commit} />
+          <NumField label={t('floorHeight')} unit={uLen()} value={toU(f.height)} onChange={(v) => live((P, F) => { F.height = clamp(fromU(v), 2, 8); })} onCommit={commit} />
         </div>
         {p.floors.length > 1 && <Btn kind="danger" onClick={() => { const n = f.name; mutate((P) => { P.floors.splice(P.cur, 1); P.cur = Math.max(0, P.cur - 1); }); setSel(null); showToast(n + ' — ' + t('deleted')); }}><Icon n="trash" size={16} />{t('deleteFloor')}</Btn>}
       </Section>
@@ -161,15 +162,15 @@ export default function RightPanel() {
         <SelectField label={t('roofType')} value={ro.type} options={[['gable', t('gable')], ['hip', t('hip')], ['flat', t('flat')]]} onChange={(v) => mutate((P) => { P.roof.type = v as typeof ro.type; })} />
         <div className="grid grid-cols-2 gap-2">
           <NumField label={t('pitch')} unit="°" value={ro.pitch} onChange={(v) => live((P) => { P.roof.pitch = clamp(v, 5, 60); })} onCommit={commit} />
-          <NumField label={t('overhang')} unit="cm" value={cm(ro.overhang)} onChange={(v) => live((P) => { P.roof.overhang = clamp(v / 100, 0, 2); })} onCommit={commit} />
+          <NumField label={t('overhang')} unit={uLen()} value={toU(ro.overhang)} onChange={(v) => live((P) => { P.roof.overhang = clamp(fromU(v), 0, 2); })} onCommit={commit} />
         </div>
         <ColorField label={t('colour')} value={ro.color} onChange={(v) => live((P) => { P.roof.color = v; })} onCommit={commit} />
         <Check label={t('showRoof')} checked={ro.show} onChange={(v) => mutate((P) => { P.roof.show = v; })} />
       </Section>
       <Section title={t('newWalls')}>
         <div className="grid grid-cols-2 gap-2">
-          <NumField label={t('thickness')} unit="cm" value={cm(p.defaults.wallT)} onChange={(v) => live((P) => { P.defaults.wallT = clamp(v / 100, .05, 1); })} onCommit={commit} />
-          <NumField label={t('height')} unit="cm" value={cm(p.defaults.wallH)} onChange={(v) => live((P) => { P.defaults.wallH = clamp(v / 100, 1, 10); })} onCommit={commit} />
+          <NumField label={t('thickness')} unit={uLen()} value={toU(p.defaults.wallT)} onChange={(v) => live((P) => { P.defaults.wallT = clamp(fromU(v), .05, 1); })} onCommit={commit} />
+          <NumField label={t('height')} unit={uLen()} value={toU(p.defaults.wallH)} onChange={(v) => live((P) => { P.defaults.wallH = clamp(fromU(v), 1, 10); })} onCommit={commit} />
         </div>
       </Section>
       <Section title={t('display')}>

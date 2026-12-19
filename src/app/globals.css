@@ -17,5 +17,7 @@ input[type='number']::-webkit-inner-spin-button { opacity: .4; }
   body > *:not(#print-area) { display: none !important; }
   #print-area { display: block !important; }
   #print-area svg { width: 100%; height: auto; }
+  #print-area .print-page { break-after: page; page-break-after: always; }
+  #print-area .print-page:last-child { break-after: auto; page-break-after: auto; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

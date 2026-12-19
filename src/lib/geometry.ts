@@ -56,5 +56,5 @@ export function wallBounds(f: Floor): Box | null {
   if (x0 > x1) return null;
   return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
 }
-export const fmtLen = (m: number) => (m >= 1 ? m.toFixed(2) + ' m' : Math.round(m * 100) + ' cm');
+export { fmtLen } from './units';
 export const lvS = (m: number) => (m > 1e-6 ? '+' : m < -1e-6 ? '−' : '±') + Math.abs(m).toFixed(3);

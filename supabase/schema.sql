@@ -31,3 +31,19 @@ create or replace function public.touch_updated_at() returns trigger language pl
 begin new.updated_at = now(); return new; end $$;
 drop trigger if exists projects_touch on public.projects;
 create trigger projects_touch before update on public.projects for each row execute function public.touch_updated_at();
+
+-- ---------- Phase C: building-company partners (public read, edited by you in the Supabase dashboard) ----------
+create table if not exists public.partners (
+  id text primary key,
+  name text not null,
+  city text,
+  about_mn text, about_en text,
+  phone text, email text, facebook text, website text,
+  color text,
+  templates jsonb not null default '[]'::jsonb,   -- [{title_mn, title_en, sample | wizard, price_from}]
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table public.partners enable row level security;
+drop policy if exists "partners are public" on public.partners;
+create policy "partners are public" on public.partners for select using (active);

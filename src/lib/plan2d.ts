@@ -2,6 +2,8 @@
 /* 2D plan rendering and interaction engine. Rendering is drawn into a Konva layer's canvas; geometry lives in the shared model. */
 import type { Project } from './types';
 import { D2R, centroid, clamp, distSeg, fmtLen, inPoly, opGeom as opGeomF, polyArea, snap05, toLocal, toWorldI, uid, wv, floorBounds } from './geometry';
+import { fmtArea, setUnits } from './units';
+import { exitSwing } from './doors';
 import { PROTO, ROOMCOL, shade, protoName } from './catalog';
 import { opTags as opTagsP, isStair, stairPoly, railSegs, stairDims, stairInfo } from './project';
 import { t } from './i18n';
@@ -97,6 +99,7 @@ function drawOpening(c,op,s,isSel,preview){const g=opGeom(op);if(!g)return;const
  const L=(a,b,e,f)=>{c.beginPath();c.moveTo(a,b);c.lineTo(e,f);c.stroke()};
  L(-W/2,-T/2,-W/2,T/2);L(W/2,-T/2,W/2,T/2);
  if(op.type==='window'){L(-W/2,-T/2,W/2,-T/2);L(-W/2,T/2,W/2,T/2);c.strokeStyle=isSel?TH.sel:'#4b93c9';c.lineWidth=2;L(-W/2,0,W/2,0)}
+ else if(op.width>=2){c.lineWidth=1.6;L(-W/2,0,W/2,0);c.lineWidth=1;c.setLineDash([5,4]);c.strokeRect(-W/2,-T/2-.05*s-W*.0,W,T+.1*s);c.setLineDash([])}
  else{const hs=(op.flip&1)?1:-1,sw=(op.flip&2)?-1:1,hx=hs*W/2,hy=sw*T/2;c.lineWidth=2;L(hx,hy,hx,hy+sw*W);
   const a1=Math.atan2(sw*W,0),a2=Math.atan2(0,-2*hx);let d=a2-a1;d=((d+3*Math.PI)%(2*Math.PI))-Math.PI;c.lineWidth=1;c.setLineDash([4,3]);c.beginPath();c.arc(hx,hy,W,a1,a2,d<0);c.stroke();c.setLineDash([])}
  if(isSel){c.strokeStyle=TH.sel;c.lineWidth=1.5;c.strokeRect(-W/2-3,-T/2-4,W+6,T+8)}
@@ -108,6 +111,9 @@ function label(c, txt, x, y) { c.font = '600 12px Manrope,system-ui,sans-serif';
 export interface View2D { s: number; ox: number; oy: number }
 
 /** Interaction + drawing engine for the 2D plan. One instance per mounted plan view. */
+/** Half width/depth of an item along the plan axes, for its rotation */
+function halfExt(it) { const a = (it.rot || 0) * D2R, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a)); return [(it.w * c + it.d * sn) / 2, (it.w * sn + it.d * c) / 2]; }
+
 export class PlanEngine {
   view: View2D = { s: 60, ox: 0, oy: 0 };
   W = 0; H = 0;
@@ -139,6 +145,7 @@ export class PlanEngine {
   // ---------- drawing ----------
   draw(ctx) {
     this.sync(); if (!state) return;
+    setUnits(state.opts.units);
     const c = ctx;
     c.fillStyle = TH.paper; c.fillRect(0, 0, this.W, this.H);
     if (state.opts.grid) this.drawGrid(c);
@@ -163,8 +170,9 @@ export class PlanEngine {
     if (d && d.type === 'room') {
       const x0 = Math.min(d.x0, d.x1), y0 = Math.min(d.y0, d.y1), w = Math.abs(d.x1 - d.x0), h = Math.abs(d.y1 - d.y0);
       c.fillStyle = 'rgba(47,111,237,.12)'; c.fillRect(x0 * s, y0 * s, w * s, h * s); c.strokeStyle = '#2f6fed'; c.lineWidth = state.defaults.wallT * s; c.globalAlpha = .6; c.strokeRect(x0 * s, y0 * s, w * s, h * s); c.globalAlpha = 1;
-      if (w > .05) label(c, fmtLen(w), (x0 + w / 2) * s, y0 * s - 18); if (h > .05) label(c, fmtLen(h), (x0 + w) * s + 34, (y0 + h / 2) * s); if (w > .3 && h > .3) label(c, (w * h).toFixed(1) + ' m²', (x0 + w / 2) * s, (y0 + h / 2) * s);
+      if (w > .05) label(c, fmtLen(w), (x0 + w / 2) * s, y0 * s - 18); if (h > .05) label(c, fmtLen(h), (x0 + w) * s + 34, (y0 + h / 2) * s); if (w > .3 && h > .3) label(c, fmtArea(w * h), (x0 + w / 2) * s, (y0 + h / 2) * s);
     }
+    if (this.drag || st.tool === 'wall' || st.tool === 'room') this.drawGuides(c);
     if (this.hoverOp) drawOpening(c, this.hoverOp, s, false, true);
     const pl = st.placing;
     if (pl && this.mouse.in) { const p = PROTO[pl.type]; let w = p.w, dd = p.d; if (isStair({ type: pl.type })) { const sd = stairDims(pl.type, F().height); w = sd.w; dd = sd.d; } drawItem(c, { ...p, w, d: dd, x: pl.x, y: pl.y, rot: pl.rot }, s, false, true); }
@@ -172,13 +180,41 @@ export class PlanEngine {
     if ((st.tool === 'wall' || st.tool === 'room') && this.mouse.snap && this.mouse.in && !this.snapMark) { c.beginPath(); c.arc(this.mouse.snap[0] * s, this.mouse.snap[1] * s, 3.5, 0, Math.PI * 2); c.fillStyle = '#2f6fed'; c.fill(); }
   }
 
+  // ---------- alignment guides ----------
+  /** x and y lines worth lining up with: wall ends, room corners, other items' centres and edges */
+  alignTargets(skipId) {
+    const xs = [], ys = [], f = F();
+    for (const w of f.walls) { xs.push(w.x1, w.x2); ys.push(w.y1, w.y2); }
+    for (const r of f.rooms) for (const [x, y] of r.points) { xs.push(x); ys.push(y); }
+    for (const it of f.items) { if (it.id === skipId) continue; const [hx, hy] = halfExt(it); xs.push(it.x, it.x - hx, it.x + hx); ys.push(it.y, it.y - hy, it.y + hy); }
+    return { xs, ys };
+  }
+  /** Snap a moving item so its centre or an edge lines up with something nearby; remembers the guide lines to draw */
+  alignItem(it, x, y) {
+    const tol = 8 / this.view.s, { xs, ys } = this.alignTargets(it.id), [hx, hy] = halfExt(it); this.guides = [];
+    const pick = (v, offs, list) => { let best = null; for (const o of offs) for (const tv of list) { const d = Math.abs(v + o - tv); if (d < tol && (!best || d < best.d)) best = { d, v: tv - o, line: tv }; } return best; };
+    const bx = pick(x, [0, -hx, hx], xs), by = pick(y, [0, -hy, hy], ys);
+    if (bx) { x = bx.v; this.guides.push({ x: bx.line }); }
+    if (by) { y = by.v; this.guides.push({ y: by.line }); }
+    return [x, y];
+  }
+  drawGuides(c) {
+    if (!this.guides || !this.guides.length) return;
+    const s = this.view.s, [wx0, wy0] = this.toW(0, 0), [wx1, wy1] = this.toW(this.W, this.H);
+    c.save(); c.strokeStyle = '#e0457b'; c.lineWidth = 1; c.setLineDash([6, 4]); c.beginPath();
+    for (const g of this.guides) { if (g.x != null) { c.moveTo(g.x * s, wy0 * s); c.lineTo(g.x * s, wy1 * s); } else { c.moveTo(wx0 * s, g.y * s); c.lineTo(wx1 * s, g.y * s); } }
+    c.stroke(); c.restore();
+  }
+
   // ---------- geometry helpers ----------
   snapPt(wx, wy, o: any = {}) {
-    this.snapMark = null; const tol = 12 / this.view.s; let best = null, bd = tol;
+    this.snapMark = null; this.guides = []; const tol = 12 / this.view.s; let best = null, bd = tol;
     for (const w of F().walls) { if (o.skip && o.skip.has(w.id)) continue; for (const [x, y] of [[w.x1, w.y1], [w.x2, w.y2]]) { const d = Math.hypot(x - wx, y - wy); if (d < bd) { bd = d; best = [x, y]; } } }
     if (!best) for (const r of F().rooms) for (const [x, y] of r.points) { const d = Math.hypot(x - wx, y - wy); if (d < bd) { bd = d; best = [x, y]; } }
     if (best) { this.snapMark = best; return [...best]; }
     let x = this.g05(wx), y = this.g05(wy);
+    this.guides = [];
+    { const ax = this.alignTargets(null); let bx = null, by = null; for (const v of ax.xs) { const d = Math.abs(v - wx); if (d < tol && (!bx || d < bx.d)) bx = { d, v }; } for (const v of ax.ys) { const d = Math.abs(v - wy); if (d < tol && (!by || d < by.d)) by = { d, v }; } if (bx) { x = bx.v; this.guides.push({ x: bx.v }); } if (by) { y = by.v; this.guides.push({ y: by.v }); } }
     if (o.from) {
       const [fx, fy] = o.from, dx = x - fx, dy = y - fy, L = Math.hypot(dx, dy);
       if (L > 1e-6) {
@@ -222,7 +258,7 @@ export class PlanEngine {
     const L = wv(nw.w).L, d = tool === 'door' ? { width: .9, height: 2.1, sill: 0 } : { width: 1.2, height: 1.3, sill: .9 }, width = Math.min(d.width, L - .1);
     if (width < .3) { this.st.showToast(t('wallShort')); return; }
     const tt = clamp(nw.t, width / 2 / L, 1 - width / 2 / L); let id;
-    this.st.mutate((P, f) => { const op = { id: uid(), type: tool, wallId: nw.w.id, t: tt, ...d, width, flip: 0 }; f.openings.push(op); id = op.id; });
+    this.st.mutate((P, f) => { const op = { id: uid(), type: tool, wallId: nw.w.id, t: tt, ...d, width, flip: 0 }; f.openings.push(op); id = op.id; if (tool === 'door') { const want = exitSwing(P, P.cur, op); if (want != null) op.flip = want; } });
     this.hoverOp = null; this.st.setSel({ kind: 'opening', id });
   }
   finishWall() { this.drawing = null; this.snapMark = null; this.redraw(); }
@@ -281,7 +317,7 @@ export class PlanEngine {
         case 'pinch': { if (this.ptrs.size < 2) break; const [a, b] = [...this.ptrs.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], ns = clamp(d.s0 * dd / d.d0, 8, 400), wx0 = (d.m0[0] - d.ox0) / d.s0, wy0 = (d.m0[1] - d.oy0) / d.s0; this.view.s = ns; this.view.ox = m[0] - wx0 * ns; this.view.oy = m[1] - wy0 * ns; break; }
         case 'pan': this.view.ox = d.ox + sx - d.sx; this.view.oy = d.oy + sy - d.sy; break;
         case 'room': { const p = this.snapPt(wx, wy); d.x1 = p[0]; d.y1 = p[1]; break; }
-        case 'move': live((f) => { const it = f.items.find((q) => q.id === d.id); if (it) { it.x = this.g05(wx - d.dx); it.y = this.g05(wy - d.dy); } }); break;
+        case 'move': live((f) => { const it = f.items.find((q) => q.id === d.id); if (!it) return; let x = this.g05(wx - d.dx), y = this.g05(wy - d.dy); this.guides = []; if (!e.altKey) { const [ax, ay] = this.alignItem(it, wx - d.dx, wy - d.dy); if (this.guides.some((g) => g.x != null)) x = ax; if (this.guides.some((g) => g.y != null)) y = ay; } it.x = x; it.y = y; }); break;
         case 'rotate': live((f) => { const it = f.items.find((q) => q.id === d.id); if (!it) return; let a = Math.atan2(wy - it.y, wx - it.x) / D2R + 90; if (!e.shiftKey) a = Math.round(a / 15) * 15; it.rot = ((a % 360) + 360) % 360; }); break;
         case 'resize': live((f) => { const it = f.items.find((q) => q.id === d.id); if (!it) return; const [lx, ly] = toLocal(it, wx, wy); it.w = Math.max(.1, this.g05(Math.abs(lx) * 2)); it.d = Math.max(.05, this.g05(Math.abs(ly) * 2)); }); break;
         case 'op': live((f) => { const op = f.openings.find((q) => q.id === d.id); if (!op) return; const g = opGeomF(f, op); if (!g) return; const s = (wx - g.w.x1) * g.ux + (wy - g.w.y1) * g.uy, hw = op.width / 2; op.t = clamp(this.g05(s), hw, g.L - hw) / g.L; }); break;
@@ -302,7 +338,7 @@ export class PlanEngine {
     this.ptrs.delete(e.pointerId);
     const d = this.drag; if (!d) return;
     if (d.type === 'pinch') { if (this.ptrs.size < 2) this.drag = null; return; }
-    this.drag = null; this.snapMark = null; const st = this.st;
+    this.drag = null; this.snapMark = null; this.guides = []; const st = this.st;
     if (d.type === 'pan') { this.onCursor(st.tool === 'pan' ? 'grab' : 'default'); return; }
     if (d.type === 'room') {
       const x0 = Math.min(d.x0, d.x1), y0 = Math.min(d.y0, d.y1), x1 = Math.max(d.x0, d.x1), y1 = Math.max(d.y0, d.y1);

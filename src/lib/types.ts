@@ -60,6 +60,7 @@ export interface Tech {
   layers: WallLayer[];
   roofLayers: string[]; flatLayers: string[];
   rafter: string; rafSp: number; sheetW: number;
+  secAt?: number | null; // section 1–1 position 0..1 along the building (null = through the stairs)
 }
 
 export interface Costs {
@@ -69,23 +70,41 @@ export interface Costs {
   otherFloor: number;
   furn: Record<string, number>;
   labour: number; contingency: number;
+  currency?: 'MNT' | 'USD';
+  rate?: number;               // ₮ per 1 USD
+  mat?: Record<string, number>; // material unit prices, ₮
 }
 
 export interface Project {
   id: string;
   name: string;
   defaults: { wallT: number; wallH: number };
-  opts: { grid: boolean; snap: boolean; dims: boolean; tags: boolean };
+  opts: { grid: boolean; snap: boolean; dims: boolean; tags: boolean; units?: 'metric' | 'imperial' };
   floors: Floor[];
   cur: number;
   roof: Roof;
   costs: Costs;
   tech: Tech;
+  spec?: Spec;
+  /** Roof pieces for houses made of several blocks (wings); absent = one roof over the top floor */
+  roofBlocks?: { x0: number; y0: number; x1: number; y1: number; level: number }[];
+  style?: string;
+  meta?: { kind?: 'house' | 'apartment'; partner?: string; template?: string };
   updatedAt?: string;
 }
 
 export type SelKind = 'item' | 'wall' | 'opening' | 'room';
 export interface Sel { kind: SelKind; id: string }
 export type Tool = 'select' | 'wall' | 'room' | 'door' | 'window' | 'pan';
-export type View = 'plan' | '3d' | 'cost' | 'draw';
+export type View = 'plan' | '3d' | 'cost' | 'draw' | 'spec';
 export type Lang = 'mn' | 'en';
+
+/** Construction specification for Mongolian conditions (indicative values, editable) */
+export interface Spec {
+  region: string;     // REGIONS key
+  wallSys: string;    // WALL_SYS key
+  roofIns: number;    // roof / attic insulation, mm of mineral wool
+  floorIns: number;   // ground floor slab insulation, mm XPS
+  heating: string;    // HEATING key
+  window: string;     // WINDOWS key
+}

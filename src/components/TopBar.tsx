@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import { NavLink, go } from '@/lib/nav';
 import { useRef, useState } from 'react';
 import { useEditor } from '@/store/editor';
 import { t, type Key } from '@/lib/i18n';
@@ -9,9 +9,12 @@ import { Icon, Logo } from './Icon';
 import { LangTheme } from './LangTheme';
 import { download, safeName } from './ui';
 import { planRef } from '@/lib/planRef';
+import { L } from '@/lib/i18n';
+import { toDXF, toOBJ, toGLB, toXLSX } from '@/lib/exports';
+import { useIssues } from './SpecView';
 
 const TOOLS: [Tool, string, Key, string][] = [['select', 'sel', 'tSelect', 'V'], ['wall', 'wall', 'tWall', 'W'], ['room', 'room', 'tRoom', 'R'], ['door', 'door', 'tDoor', 'D'], ['window', 'win', 'tWindow', 'N'], ['pan', 'pan', 'tPan', 'H']];
-const VIEWS: [View, string, Key][] = [['plan', 'home', 'v2d'], ['3d', 'cube', 'v3d'], ['cost', 'coin', 'vCost'], ['draw', 'sheet', 'vDraw']];
+const VIEWS: [View, string, Key][] = [['plan', 'home', 'v2d'], ['3d', 'cube', 'v3d'], ['cost', 'coin', 'vCost'], ['draw', 'sheet', 'vDraw'], ['spec', 'check', 'vSpec']];
 
 export default function TopBar() {
   const p = useEditor((s) => s.project)!;
@@ -30,7 +33,7 @@ export default function TopBar() {
   return (
     <header className="flex h-16 flex-none items-center gap-2 border-b border-line bg-white px-2 dark:border-line-dark dark:bg-panel-dark sm:gap-3 sm:px-3">
       <button className={iconBtn + ' lg:hidden'} aria-label={t('furniture')} onClick={() => st.setPanels({ leftOpen: !st.leftOpen, rightOpen: false })}><Icon n="menu" /></button>
-      <Link href="/" className="hidden text-ink dark:text-slate-100 sm:inline-flex" aria-label={t('home')} title={t('home')}><Logo size={26} word={false} /></Link>
+      <NavLink to={{ name: 'home' }} className="hidden text-ink dark:text-slate-100 sm:inline-flex" aria-label={t('home')} title={t('home')}><Logo size={26} word={false} /></NavLink>
       <div className="flex min-w-0 flex-col border-r border-line pr-3 dark:border-line-dark">
         <input value={p.name} aria-label={t('name')} onChange={(e) => st.mutate((P) => { P.name = e.target.value; }, false)} onBlur={() => st.mutate(() => {})}
           className="w-[120px] truncate rounded-md bg-transparent px-1 text-[15px] font-extrabold text-ink outline-none hover:bg-paper focus:bg-paper dark:text-slate-100 dark:hover:bg-paper-dark dark:focus:bg-paper-dark sm:w-[170px]" />
@@ -54,7 +57,7 @@ export default function TopBar() {
       <div className="hidden gap-0.5 rounded-xl bg-paper p-1 dark:bg-paper-dark md:flex" role="tablist">
         {VIEWS.map(([k, ic, lab]) => (
           <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => st.setView(k)}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold ${view === k ? 'bg-white text-ink shadow-sm dark:bg-panel-dark dark:text-slate-100' : 'text-ink-soft hover:text-ink dark:text-slate-400'}`}><Icon n={ic} size={16} />{t(lab)}</button>
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold ${view === k ? 'bg-white text-ink shadow-sm dark:bg-panel-dark dark:text-slate-100' : 'text-ink-soft hover:text-ink dark:text-slate-400'}`}><Icon n={ic} size={16} />{t(lab)}{k === 'spec' && <IssueDot />}</button>
         ))}
       </div>
       <div className="relative">
@@ -65,7 +68,11 @@ export default function TopBar() {
               ['dl', t('exportJson'), () => download(URL.createObjectURL(new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' })), safeName(p.name) + '.gerprint.json')],
               ['up', t('importJson'), () => fileIn.current?.click()],
               ['image', t('exportPng'), () => { const u = planRef.current?.exportPng(); if (u) download(u, safeName(p.name) + '.png'); else st.setView('plan'); }],
-              ['home', t('home'), () => { location.href = '/'; }],
+              ['sheet', L('CAD зураг (.dxf)', 'CAD drawing (.dxf)'), () => download(URL.createObjectURL(new Blob([toDXF(p)], { type: 'application/dxf' })), safeName(p.name) + '.dxf')],
+              ['cube', L('3D загвар (.glb)', '3D model (.glb)'), async () => { try { download(URL.createObjectURL(await toGLB(p)), safeName(p.name) + '.glb'); } catch (e) { console.error(e); st.showToast(L('Экспорт амжилтгүй', 'Export failed')); } }],
+              ['cube', L('3D загвар (.obj)', '3D model (.obj)'), async () => { try { download(URL.createObjectURL(new Blob([await toOBJ(p)], { type: 'text/plain' })), safeName(p.name) + '.obj'); } catch (e) { console.error(e); st.showToast(L('Экспорт амжилтгүй', 'Export failed')); } }],
+              ['coin', L('Төсөв, материал (.xlsx)', 'Cost & materials (.xlsx)'), () => download(URL.createObjectURL(new Blob([toXLSX(p)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), safeName(p.name) + '.xlsx')],
+              ['home', t('home'), () => go({ name: 'home' })],
             ].map(([ic, lab, fn]) => (
               <button key={lab as string} type="button" onClick={() => { setMenu(false); (fn as () => void)(); }} className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-ink hover:bg-paper dark:text-slate-100 dark:hover:bg-paper-dark"><Icon n={ic as string} size={18} />{lab as string}</button>
             ))}
@@ -85,7 +92,7 @@ export function MobileTabs() {
   return (
     <nav className="flex h-16 flex-none items-center justify-around border-t border-line bg-white dark:border-line-dark dark:bg-panel-dark md:hidden" aria-label="Views">
       {VIEWS.map(([k, ic, lab]) => (
-        <button key={k} type="button" onClick={() => setView(k)} aria-pressed={view === k} className={`flex min-h-[48px] min-w-[64px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${view === k ? 'text-accent' : 'text-ink-soft dark:text-slate-400'}`}><Icon n={ic} size={22} />{t(lab)}</button>
+        <button key={k} type="button" onClick={() => setView(k)} aria-pressed={view === k} className={`flex min-h-[48px] min-w-[64px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${view === k ? 'text-accent' : 'text-ink-soft dark:text-slate-400'}`}><span className="relative"><Icon n={ic} size={22} />{k === 'spec' && <span className="absolute -right-2 -top-1"><IssueDot /></span>}</span>{t(lab)}</button>
       ))}
     </nav>
   );
@@ -107,4 +114,10 @@ export function MobileTools() {
       </div>
     </div>
   );
+}
+
+/** Count of plan problems, shown on the Specs tab */
+function IssueDot() {
+  const n = useIssues().filter((i) => i.level === 'error').length;
+  return n ? <span className="ml-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-orange-600 px-1 text-[10px] font-extrabold text-white" aria-label={L(`${n} алдаа`, `${n} problems`)}>{n}</span> : null;
 }

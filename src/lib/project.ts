@@ -125,9 +125,9 @@ export function autoStairs(fl: Floor): StairResult | null {
   const tw = Math.max(.1, ...fl.walls.map((w) => w.thickness)) / 2 + .04;
   for (const pass of [0, 1]) {
     loose = !!pass;
-    for (const type of ['stairs', 'stairs_l']) {
+    for (const { r } of rooms) {
+      for (const type of ['stairs', 'stairs_l']) {
       const dm = stairDims(type, h);
-      for (const { r } of rooms) {
         const xs = r.points.map((p) => p[0]), ys = r.points.map((p) => p[1]);
         const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
         const cands: { x: number; y: number; rot: number; sc: number }[] = [];
@@ -184,3 +184,10 @@ export function opTypes(p: Project): OpType[] {
 export function opTags(p: Project) { const r = new Map<string, string>(); for (const t of opTypes(p)) for (const { op } of t.list) r.set(op.id, t.tag); return r; }
 
 export const projectArea = (p: Project) => p.floors.reduce((a, f) => a + f.rooms.reduce((b, r) => b + Math.abs(polyArea(r.points)), 0), 0);
+
+/** Roof rectangles (outer faces) with the floor they sit on: generated blocks, or the top floor's bounds */
+export function roofRects(p: Project): { x0: number; y0: number; x1: number; y1: number; w: number; h: number; level: number }[] {
+  if (p.roofBlocks?.length) return p.roofBlocks.map((b) => { const e = .215; return { x0: b.x0 - e, y0: b.y0 - e, x1: b.x1 + e, y1: b.y1 + e, w: b.x1 - b.x0 + 2 * e, h: b.y1 - b.y0 + 2 * e, level: b.level }; });
+  const top = p.floors.length - 1, b = wallBounds(p.floors[top]);
+  return b ? [{ ...b, level: top }] : [];
+}

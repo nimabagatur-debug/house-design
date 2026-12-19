@@ -1,14 +1,25 @@
 // @ts-nocheck
 /* Technical drawing sheets (SVG), ported from the single-file planner. Pure functions of the project. */
 import type { Project } from './types';
-import { D2R, lvS, wallBounds } from './geometry';
-import { baseOf as baseOfP, opTypes as opTypesP, stairInfo } from './project';
-import { getLang, t } from './i18n';
+import { D2R, lvS, wallBounds, polyArea, centroid, toWorldI, opGeom, wv, inPoly } from './geometry';
+import { baseOf as baseOfP, opTypes as opTypesP, opTags, stairInfo, stairShape, roofRects } from './project';
+import { getLang, t, L } from './i18n';
+import { regionOf, wallSysOf } from './specs';
 
-export const SHEET_KEYS = ['found', 'wall', 'roof', 'roofd', 'open'] as const;
-export type SheetKey = typeof SHEET_KEYS[number];
-export function sheetList(): [SheetKey, string, string][] {
-  return [['found', t('sheetFound'), 'A-01'], ['wall', t('sheetWall'), 'A-02'], ['roof', t('sheetRoof'), 'A-03'], ['roofd', t('sheetRoofD'), 'A-04'], ['open', t('sheetOpen'), 'A-05']];
+/** Sheet keys: cover, plan0..planN, elev1, elev2, sect, found, wall, roof, roofd, open */
+export type SheetKey = string;
+export function sheetList(P?: Project): [SheetKey, string, string][] {
+  const apt = P?.meta?.kind === 'apartment', FL = P ? P.floors : [];
+  return [
+    ['cover', L('Нүүр хуудас', 'Cover sheet'), 'A-00'],
+    ...FL.map((f, i) => ['plan' + i, L('План · ', 'Plan · ') + f.name, 'A-1' + i] as [string, string, string]),
+    ['elev1', L('Урд ба ар фасад', 'Front & rear elevations'), 'A-20'], ['elev2', L('Хажуу фасадууд', 'Side elevations'), 'A-21'],
+    ['sect', L('Барилгын зүсэлт 1–1', 'Building section 1–1'), 'A-30'],
+    ...(apt ? [] : [['found', t('sheetFound'), 'A-40']] as [string, string, string][]),
+    ['wall', t('sheetWall'), 'A-41'],
+    ...(apt ? [] : [['roof', t('sheetRoof'), 'A-50'], ['roofd', t('sheetRoofD'), 'A-51']] as [string, string, string][]),
+    ['open', t('sheetOpen'), 'A-60'],
+  ];
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MN = {
@@ -52,7 +63,8 @@ export function buildSheet(P: Project, key: SheetKey): string {
   const fBounds = wallBounds;
   const opTypes = () => opTypesP(P);
 /* ---------- technical drawings ---------- */
-const SHEETS=sheetList();
+let sheetIdx=1;const SHEETS=sheetList(P),sheetListP=sheetList;
+const inPolyD=inPoly,roofRectsD=()=>roofRects(P),polyAreaD=polyArea,centroidD=centroid,toWorldID=toWorldI,stairShapeD=stairShape,stairInfoD=stairInfo,opTagsD=()=>opTags(P),REG=k=>regionOf(k),WS=k=>k?wallSysOf(k):null;
 const MATS=[['plaster','Plaster'],['brick','Brick'],['block','Block'],['conc','Concrete'],['ins','Insulation'],['wood','Timber']];
 const MATC={conc:'#e9e9e6',earth:'#f3ede2',grav:'#f3f3f0',ins:'#fbeedb',brick:'#f6e3df',block:'#eeeeee',wood:'#f4e8da',plaster:'#f7f7f5'};
 const f2=n=>Math.round(n*100)/100,mmS=m=>String(Math.round(m*1000)),uPer=sc=>1000/(sc*.3);
@@ -78,7 +90,7 @@ function lvl(x,y,t){return `<path d="M${f2(x-6)} ${f2(y-9)}h12l-6 9z" fill="#111
 function labels(items,xL){items.sort((a,b)=>a.p[1]-b.p[1]);let last=-1e9,out='';for(const it of items){const ty=Math.max(it.p[1],last+21);last=ty;out+=`<circle cx="${f2(it.p[0])}" cy="${f2(it.p[1])}" r="2.2" fill="#111"/><polyline points="${f2(it.p[0])},${f2(it.p[1])} ${f2(xL-10)},${f2(ty)} ${f2(xL-3)},${f2(ty)}" fill="none" stroke="#111" stroke-width=".7"/>`+tx(xL,ty+4,it.t,11)}return out}
 function ptitle(x,y,t,sc){return tx(x,y,t,17,'start','font-weight="700"')+ln(x,y+7,x+Math.max(170,t.length*9.2),y+7,1.5)+(sc?tx(x,y+24,sc,11,'start','fill="#555"'):'')}
 function frame(no,title,body){const d=new Date(),ds=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
- return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 990" width="1400" height="990" font-family="Inter,Arial,Helvetica,sans-serif" fill="#111">${svgDefs()}<rect width="1400" height="990" fill="#fff"/><rect x="20" y="20" width="1360" height="950" fill="none" stroke="#111" stroke-width="2"/>${body}<g transform="translate(940,860)"><rect width="440" height="110" fill="#fff" stroke="#111" stroke-width="1.5"/>${ln(0,40,440,40)}${ln(0,75,440,75)}${ln(300,40,300,110)}${tx(12,27,state.name,18,'start','font-weight="700"')}${tx(12,63,title,15,'start','font-weight="600"')}${tx(312,54,'SHEET',10,'start','fill="#666"')}${tx(312,69,no,15,'start','font-weight="700"')}${tx(12,98,'A3 · scales as noted · '+ds,11)}${tx(312,89,'DRAWN WITH',10,'start','fill="#666"')}${tx(312,103,'GerPrint',12,'start','font-weight="600"')}</g>${tx(40,955,'Indicative details from the plan — check with a licensed engineer before permits or construction. mm unless noted, levels in m.',11,'start','fill="#555"')}</svg>`}
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 990" width="1400" height="990" font-family="Inter,Arial,Helvetica,sans-serif" fill="#111">${svgDefs()}<rect width="1400" height="990" fill="#fff"/><rect x="20" y="20" width="1360" height="950" fill="none" stroke="#111" stroke-width="2"/>${body}<g transform="translate(940,860)"><rect width="440" height="110" fill="#fff" stroke="#111" stroke-width="1.5"/>${ln(0,40,440,40)}${ln(0,75,440,75)}${ln(300,40,300,110)}${tx(12,27,state.name,18,'start','font-weight="700"')}${tx(12,63,title,15,'start','font-weight="600"')}${tx(312,54,'SHEET',10,'start','fill="#666"')}${tx(312,69,no,15,'start','font-weight="700"')}${tx(428,69,sheetIdx+' / '+SHEETS.length,10,'end','fill="#666"')}${state.meta&&state.meta.partner?tx(228,98,state.meta.partner,10,'end','fill="#666"'):''}${tx(12,98,'A3 · scales as noted · '+ds,11)}${tx(312,89,'DRAWN WITH',10,'start','fill="#666"')}${tx(312,103,'GerPrint',12,'start','font-weight="600"')}</g>${tx(40,955,'Indicative details from the plan — check with a licensed engineer before permits or construction. mm unless noted, levels in m.',11,'start','fill="#555"')}</svg>`}
 
 function shFound(){const T=state.tech,g=state.floors[0],b=fBounds(g);let s='';
  if(b){const sc=pickScale([50,100,200,500],b.w+2,b.h+2,680,600),u=uPer(sc),ox=60+(720-b.w*u)/2-b.x0*u,oy=140+(620-b.h*u)/2-b.y0*u,X=x=>ox+x*u,Y=y=>oy+y*u;
@@ -192,7 +204,7 @@ function shOpen(){const types=opTypes();let s=ptitle(60,70,'Door and window sche
  if(types.length>shown.length)s+=tx(60,840,`${types.length-shown.length} more types are listed in the schedule only.`,11,'start','fill="#555"');
  return s}
 
-function buildSheetInner(k){const[, n,no]=SHEETS.find(x=>x[0]===k);const body=k==='found'?shFound():k==='wall'?shWall():k==='roof'?shRoof():k==='roofd'?shRoofD():shOpen();return frame(no,n,body)}
+function buildSheetInner(k){const ent=SHEETS.find(x=>x[0]===k)||SHEETS[0];k=ent[0];const[, n,no]=ent;sheetIdx=SHEETS.indexOf(ent)+1;const body=k==='cover'?shCover():/^plan\d+$/.test(k)?shPlan(+k.slice(4)):k==='elev1'?elevSheet(['S','N']):k==='elev2'?elevSheet(['W','E']):k==='sect'?shSection():k==='found'?shFound():k==='wall'?shWall():k==='roof'?shRoof():k==='roofd'?shRoofD():shOpen();return frame(no,n,body)}
 
 /* ---------- roof quantities + framing/details sheet ---------- */
 function roofQ(){const top=state.floors[state.floors.length-1],b=fBounds(top),ro=state.roof,T=state.tech;if(!b)return null;
@@ -283,6 +295,194 @@ function shRoofD(){const q=roofQ(),ro=state.roof,T=state.tech;if(!q)return ptitl
   for(const[a,v]of rows){s+=tx(920,y,a,11)+tx(1360,y,v,11,'end','font-weight="600"')+ln(920,y+6,1360,y+6,.4,'','#bbb');y+=21}}
  return s}
 
+
+/* ================= new sheets: cover, floor plans, elevations, building section ================= */
+const MM=v=>String(Math.round(v*1000));
+const uniqS=a=>[...new Set(a.map(v=>Math.round(v*1000)/1000))].sort((p,q)=>p-q);
+function chainH(xs,y,X){xs=uniqS(xs);if(xs.length<2)return '';let s=ln(X(xs[0])-8,y,X(xs[xs.length-1])+8,y,.7);for(const x of xs)s+=ln(X(x),y-7,X(x),y+7,.7)+ln(X(x)-4,y+4,X(x)+4,y-4,1.3);for(let i=0;i<xs.length-1;i++){const L=xs[i+1]-xs[i];if(L<.04)continue;const wpx=X(xs[i+1])-X(xs[i]);s+=tx((X(xs[i])+X(xs[i+1]))/2,y-5,MM(L),wpx<26?7.5:wpx<40?9:10.5,'middle')}return s}
+function chainV(ys,x,Y){ys=uniqS(ys);if(ys.length<2)return '';let s=ln(x,Y(ys[0])-8,x,Y(ys[ys.length-1])+8,.7);for(const y of ys)s+=ln(x-7,Y(y),x+7,Y(y),.7)+ln(x-4,Y(y)+4,x+4,Y(y)-4,1.3);for(let i=0;i<ys.length-1;i++){const L=ys[i+1]-ys[i];if(L<.04)continue;const h=Math.abs(Y(ys[i+1])-Y(ys[i])),m=(Y(ys[i])+Y(ys[i+1]))/2,sz=h<26?7.5:h<40?9:10.5;s+=`<text x="${f2(x-5)}" y="${f2(m)}" font-size="${sz}" text-anchor="middle" transform="rotate(-90 ${f2(x-5)} ${f2(m)})">${MM(L)}</text>`}return s}
+const bubble=(x,y,t)=>`<circle cx="${f2(x)}" cy="${f2(y)}" r="11" fill="#fff" stroke="#111" stroke-width="1.1"/>`+tx(x,y+4,t,11,'middle','font-weight="700"');
+function northArrow(x,y){return `<g transform="translate(${x},${y})"><circle r="22" fill="#fff" stroke="#111"/><path d="M0 -19 L8 12 L0 6 L-8 12Z" fill="#111"/>${tx(0,-26,L('Х','N'),12,'middle','font-weight="700"')}</g>`}
+function axesOf(f){const xs=[],ys=[];for(const w of f.walls){if(w.height<1.5)continue;const v=wv(w);if(v.L<1.2)continue;if(Math.abs(w.x1-w.x2)<1e-3)xs.push(w.x1);else if(Math.abs(w.y1-w.y2)<1e-3)ys.push(w.y1)}return{xs:uniqS(xs),ys:uniqS(ys)}}
+const ABC='АБВГДЕЖЗИКЛМНОПР',ABCen='ABCDEFGHJKLMNPQR';
+const axL=i=>(getLang()==='mn'?ABC:ABCen)[i]||String(i+1);
+function secCut(){const g=state.floors[0],b=fBounds(g);if(!b)return null;const B=allBounds()||b,ax=b.w>=b.h;const st=state.floors.slice(0,-1).flatMap(f=>f.items.filter(isStairI))[0];const at=state.tech.secAt;
+ // cut perpendicular to the ridge (across the short side), through the stairs unless the user moved it
+ if(ax){const x=at!=null?B.x0+B.w*at:st?st.x:B.x0+B.w/2;return{axis:'x',c:x,B}}const y=at!=null?B.y0+B.h*at:st?st.y:B.y0+B.h/2;return{axis:'y',c:y,B}}
+function allBounds(){let a=null;for(const f of state.floors){const b=fBounds(f);if(!b)continue;a=a?{x0:Math.min(a.x0,b.x0),y0:Math.min(a.y0,b.y0),x1:Math.max(a.x1,b.x1),y1:Math.max(a.y1,b.y1)}:{...b}}if(a){a.w=a.x1-a.x0;a.h=a.y1-a.y0}return a}
+function cBounds(f){const W=f.walls.filter(w=>w.height>1.5);if(!W.length)return null;const xs=W.flatMap(w=>[w.x1,w.x2]),ys=W.flatMap(w=>[w.y1,w.y2]);const b={x0:Math.min(...xs),y0:Math.min(...ys),x1:Math.max(...xs),y1:Math.max(...ys)};b.w=b.x1-b.x0;b.h=b.y1-b.y0;return b}
+function cAll(){let a=null;for(const f of state.floors){const b=cBounds(f);if(!b)continue;a=a?{x0:Math.min(a.x0,b.x0),y0:Math.min(a.y0,b.y0),x1:Math.max(a.x1,b.x1),y1:Math.max(a.y1,b.y1)}:{...b}}if(a){a.w=a.x1-a.x0;a.h=a.y1-a.y0}return a}
+const isStairI=it=>it.type==='stairs'||it.type==='stairs_l';
+const topH=f=>Math.max(2.2,...f.walls.filter(w=>w.height>1.5).map(w=>w.height),0);
+
+function shCover(){let s='';const P=state,FL=P.floors,tot=FL.reduce((a,f)=>a+f.rooms.reduce((b,r)=>b+Math.abs(polyAreaD(r.points)),0),0),B=allBounds();
+ s+=tx(60,92,P.name,34,'start','font-weight="800"')+tx(60,122,L('Үзэл баримтлалын зураг төсөл · ','Concept design drawings · ')+(P.meta&&P.meta.partner?L('Загвар: ','Design: ')+P.meta.partner+' · ':'')+new Date().getFullYear(),14,'start','fill="#555"');
+ // key data
+ const sp=P.spec||{},rg=REG(sp.region),ws=WS(sp.wallSys);
+ const rows=[[L('Давхрын тоо','Storeys'),String(FL.length)],[L('Нийт талбай','Total floor area'),tot.toFixed(1)+' m²'],...(B?[[L('Гадна хэмжээ','Footprint'),MM(B.w)+' × '+MM(B.h)+' mm']]:[]),[L('Барилгын өндөр','Building height'),(baseOf(FL.length-1)+topH(FL[FL.length-1])+(P.roof.type==='flat'?.75:.2+Math.min(B?B.w:6,B?B.h:6)/2*Math.tan(P.roof.pitch*D2R))).toFixed(2)+' m'],[L('Дээвэр','Roof'),t(P.roof.type)+(P.roof.type!=='flat'?' '+P.roof.pitch+'°':'')],...(P.meta&&P.meta.kind==='apartment'?[]:[[L('Байршил','Region'),rg?(getLang()==='mn'?rg.mn:rg.en):'—'],[L('Гадна хана','Exterior walls'),ws?(getLang()==='mn'?ws.mn:ws.en):'—'],[L('Суурийн гүн','Footing depth'),P.tech.depth.toFixed(2)+' m']])];
+ let y=170;s+=ptitle(60,y-14,L('Үндсэн үзүүлэлт','Key data'),'');y+=22;for(const[a,v]of rows){s+=tx(60,y,a,12.5)+tx(560,y,v,12.5,'end','font-weight="700"')+ln(60,y+7,560,y+7,.4,'','#bbb');y+=24}
+ // floor areas
+ y+=20;s+=ptitle(60,y,L('Өрөөний жагсаалт','Room schedule'),'');y+=32;
+ s+=`<rect x="56" y="${y-15}" width="508" height="22" fill="#f1f1ee"/>`+tx(64,y,L('Давхар','Floor'),11,'start','font-weight="700"')+tx(210,y,L('Өрөө','Room'),11,'start','font-weight="700"')+tx(556,y,L('Талбай, м²','Area, m²'),11,'end','font-weight="700"');y+=20;
+ const maxRows=Math.floor((840-y)/18);let n=0;
+ for(const f of FL){let fa=0;for(const r of f.rooms){const A=Math.abs(polyAreaD(r.points));fa+=A;if(n<maxRows-FL.length){s+=tx(64,y,f.name,10.5,'start','fill="#555"')+tx(210,y,r.name,10.5)+tx(556,y,A.toFixed(1),10.5,'end')+ln(56,y+5,564,y+5,.3,'','#ccc');y+=18;n++}}s+=tx(210,y,L('Нийт: ','Total: ')+f.name,10.5,'start','font-weight="700"')+tx(556,y,fa.toFixed(1),10.5,'end','font-weight="700"');y+=22}
+ // sheet index
+ const list=sheetListP(P);let iy=170;s+=ptitle(640,iy-14,L('Хуудасны жагсаалт','Sheet index'),'');iy+=22;for(const[,nm,no]of list){s+=tx(640,iy,no,12.5,'start','font-weight="700"')+tx(712,iy,nm,12.5)+ln(640,iy+7,1060,iy+7,.4,'','#bbb');iy+=24}
+ // site sketch
+ if(B){const sc=pickScale([100,200,250,500],B.w+8,B.h+8,260,250),u=uPer(sc),ox=1100+(250-B.w*u)/2-B.x0*u,oy=190+(250-B.h*u)/2-B.y0*u;s+=ptitle(1100,156,L('Байршлын бүдүүвч','Site sketch'),'1:'+sc);
+  s+=`<rect x="${f2(ox+(B.x0-4)*u)}" y="${f2(oy+(B.y0-4)*u)}" width="${f2((B.w+8)*u)}" height="${f2((B.h+8)*u)}" fill="#eef3e6" stroke="#9aa98a" stroke-dasharray="6 4"/>`;
+  for(const f of FL){const b=fBounds(f);if(b)s+=`<rect x="${f2(ox+b.x0*u)}" y="${f2(oy+b.y0*u)}" width="${f2(b.w*u)}" height="${f2(b.h*u)}" fill="#d6d2c8" fill-opacity=".7" stroke="#111" stroke-width="1.4"/>`}
+  s+=northArrow(1330,190)+tx(1100,oy+(B.y1+4)*u+20,L('Орох хаалга доод талд. Зай нь жишээ — газрын зургаар тогтооно.','Entrance at the bottom. Distances are indicative — set them from the site survey.'),9.5,'start','fill="#555"')}
+ // notes
+ let ny=560;s+=ptitle(640,ny,L('Ерөнхий тэмдэглэл','General notes'),'');ny+=30;
+ const notes=[L('Энэ бол GerPrint-ээр гаргасан үзэл баримтлалын зураг. Барилгын зөвшөөрөл, гүйцэтгэлийн зураг биш.','These are concept drawings made with GerPrint. They are not permit or construction drawings.'),L('Хэмжээ мм-ээр, түвшин м-ээр. Хэмжээсийг хананы тэнхлэгээр өгөв.','Dimensions in mm, levels in m. Dimensions are to wall centrelines.'),L('±0.000 нь 1-р давхрын шалны цэвэр түвшин.','±0.000 is the finished ground-floor level.'),L('Суурийн гүн, хөрсний даацыг геотехникийн судалгаагаар тогтооно.','Footing depth and soil capacity must come from a geotechnical survey.'),L('Даацын бүтээц, дулаан хамгаалалтыг мөрдөгдөж буй БНбД-ийн дагуу мэргэжлийн инженер тооцно.','Structure and thermal protection must be designed by a licensed engineer to the current БНбД codes.'),L('Цахилгаан, ус, халаалтын системийг тусад нь зураг төслөөр шийднэ.','Electrical, water and heating systems need their own design.')];
+ notes.forEach((nt,i)=>{s+=tx(640,ny,(i+1)+'.',11.5,'start','font-weight="700"');const words=nt.split(' ');let line='',yy=ny;for(const w of words){if((line+' '+w).length>92){s+=tx(662,yy,line.trim(),11.5);line='';yy+=16}line+=' '+w}s+=tx(662,yy,line.trim(),11.5);ny=yy+22});
+ return s}
+
+function wallPoche(f,X,Y,u,col){let s='';const W=f.walls,ext=W.filter(w=>w.thickness>=.2&&w.height>1.5),int=W.filter(w=>w.thickness<.2&&w.height>1.5),low=W.filter(w=>w.height<=1.5);
+ const Ln=(w,wd,stroke)=>`<line x1="${f2(X(w.x1))}" y1="${f2(Y(w.y1))}" x2="${f2(X(w.x2))}" y2="${f2(Y(w.y2))}" stroke="${stroke}" stroke-width="${f2(wd)}" stroke-linecap="square"/>`;
+ s+=[...ext,...int].map(w=>Ln(w,w.thickness*u+2.6,'#111')).join('');
+ s+=int.map(w=>Ln(w,w.thickness*u,'#d9d9d6')).join('')+ext.map(w=>Ln(w,w.thickness*u,'#f6e3df')).join('')+ext.map(w=>Ln(w,w.thickness*u,'url(#h_brick)')).join('');
+ s+=low.map(w=>Ln(w,Math.max(2,w.thickness*u),'#8a6446')).join('');
+ return s}
+function openingSym(f,o,X,Y,u,tagT){const g=opGeom(f,o);if(!g)return '';const w=g.w,t=w.thickness,hw=o.width/2,ax=g.cx-g.ux*hw,ay=g.cy-g.uy*hw,bx=g.cx+g.ux*hw,by=g.cy+g.uy*hw;let s='';
+ s+=`<line x1="${f2(X(ax))}" y1="${f2(Y(ay))}" x2="${f2(X(bx))}" y2="${f2(Y(by))}" stroke="#fff" stroke-width="${f2(t*u+3)}" stroke-linecap="butt"/>`;
+ for(const[px,py]of[[ax,ay],[bx,by]])s+=ln(X(px+g.nx*t/2),Y(py+g.ny*t/2),X(px-g.nx*t/2),Y(py-g.ny*t/2),1.4);
+ if(o.type==='window'){for(const k of[-t/2,-t/6,t/6,t/2])s+=ln(X(ax+g.nx*k),Y(ay+g.ny*k),X(bx+g.nx*k),Y(by+g.ny*k),k===-t/2||k===t/2?1:.6)}
+ else if(o.width>=2){s+=ln(X(ax),Y(ay),X(bx),Y(by),1.4)+`<polygon points="${[[ax+g.nx*t/2,ay+g.ny*t/2],[bx+g.nx*t/2,by+g.ny*t/2],[bx-g.nx*t/2,by-g.ny*t/2],[ax-g.nx*t/2,ay-g.ny*t/2]].map(p=>f2(X(p[0]))+','+f2(Y(p[1]))).join(' ')}" fill="none" stroke="#111" stroke-width=".7" stroke-dasharray="5 4"/>`}
+ else{const hinge=o.flip&1?[bx,by]:[ax,ay],other=o.flip&1?[ax,ay]:[bx,by],sw=o.flip&2?-1:1,sd=sw*t/2,hx=hinge[0]+g.nx*sd,hy=hinge[1]+g.ny*sd,lx=hx+g.nx*o.width*sw,ly=hy+g.ny*o.width*sw,ox2=other[0]+g.nx*sd,oy2=other[1]+g.ny*sd;
+  s+=ln(X(hx),Y(hy),X(lx),Y(ly),1.6);const r=o.width*u,cr=((X(lx)-X(hx))*(Y(oy2)-Y(hy))-(Y(ly)-Y(hy))*(X(ox2)-X(hx)))>0?1:0;s+=`<path d="M${f2(X(lx))} ${f2(Y(ly))} A${f2(r)} ${f2(r)} 0 0 ${cr} ${f2(X(ox2))} ${f2(Y(oy2))}" fill="none" stroke="#111" stroke-width=".6" stroke-dasharray="4 3"/>`}
+ if(tagT){const fb=fBounds(f),cx=fb.x0+fb.w/2,cy=fb.y0+fb.h/2,out=((g.cx-cx)*g.nx+(g.cy-cy)*g.ny)>0?1:-1,d=t/2+.42,tx0=X(g.cx+g.nx*d*out),ty0=Y(g.cy+g.ny*d*out);
+  s+=o.type==='door'?`<circle cx="${f2(tx0)}" cy="${f2(ty0)}" r="9.5" fill="#fff" stroke="#a0522d" stroke-width="1.2"/>`:`<rect x="${f2(tx0-12)}" y="${f2(ty0-8)}" width="24" height="16" rx="3" fill="#fff" stroke="#3a7fb5" stroke-width="1.2"/>`;s+=tx(tx0,ty0+3.5,tagT,9,'middle','font-weight="700"')}
+ return s}
+function stairSym(it,X,Y,u,up){let s='';const sh=stairShapeD(it),pts=sh.pts.map(([a,b])=>toWorldID(it,a,b));s+=`<polygon points="${pts.map(p=>f2(X(p[0]))+','+f2(Y(p[1]))).join(' ')}" fill="#fff" stroke="#111" stroke-width="1.2"/>`;
+ const W2=(a,b)=>{const p=toWorldID(it,a,b);return[X(p[0]),Y(p[1])]};const n=stairInfoD(it.h).n,w=it.w,d=it.d;let path=[];
+ if(it.type==='stairs_l'){const fw=Math.min(1,w*.45,d*.45),n1=Math.max(1,Math.floor((n-2)/2)),n2=Math.max(1,n-2-n1),r1=(d-fw)/n1,r2=(w-fw)/n2;
+  for(let i=1;i<=n1;i++){const yy=d/2-r1*i,[x1,y1]=W2(-w/2,yy),[x2,y2]=W2(-w/2+fw,yy);s+=ln(x1,y1,x2,y2,.7)}for(let j=1;j<n2;j++){const xx=-w/2+fw+r2*j,[x1,y1]=W2(xx,-d/2),[x2,y2]=W2(xx,-d/2+fw);s+=ln(x1,y1,x2,y2,.7)}
+  path=[W2(-w/2+fw/2,d/2-.15),W2(-w/2+fw/2,-d/2+fw/2),W2(w/2-.2,-d/2+fw/2)]}
+ else{const run=d/n;for(let i=1;i<n;i++){const yy=d/2-run*i,[x1,y1]=W2(-w/2,yy),[x2,y2]=W2(w/2,yy);s+=ln(x1,y1,x2,y2,.7)}path=[W2(0,d/2-.15),W2(0,-d/2+.2)]}
+ if(up){s+=`<polyline points="${path.map(p=>f2(p[0])+','+f2(p[1])).join(' ')}" fill="none" stroke="#111" stroke-width="1" marker-end="url(#arr)"/>`;const[a0,b0]=path[0];s+=`<circle cx="${f2(a0)}" cy="${f2(b0)}" r="2.6" fill="#111"/>`+tx(a0+6,b0-6,L('ДЭЭШ','UP'),9,'start','font-weight="700"')}
+ return s}
+
+function shPlan(fi){const f=state.floors[fi],b=fBounds(f);let s='';
+ if(!b)return ptitle(60,70,L('Давхрын план','Floor plan')+' · '+f.name,'')+tx(60,140,'Draw walls first.',13);
+ const B=allBounds()||b,sc=pickScale([50,75,100,150,200],B.w+3.6,B.h+3.4,1150,680),u=uPer(sc),ox=70+(1150-B.w*u)/2-B.x0*u+40,oy=118+(690-B.h*u)/2-B.y0*u,X=x=>ox+x*u,Y=y=>oy+y*u;
+ s+=ptitle(60,70,L('Давхрын план','Floor plan')+' · '+f.name,'Scale 1:'+sc);
+ const below=fi>0?state.floors[fi-1]:null;
+ // rooms (fill)
+ for(const r of f.rooms)s+=`<polygon points="${r.points.map(p=>f2(X(p[0]))+','+f2(Y(p[1]))).join(' ')}" fill="${r.floor}" fill-opacity=".22"/>`;
+ // furniture outlines
+ for(const it of f.items){if(isStairI(it))continue;const pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,c])=>toWorldID(it,a*it.w/2,c*it.d/2));s+=`<polygon points="${pts.map(p=>f2(X(p[0]))+','+f2(Y(p[1]))).join(' ')}" fill="none" stroke="#9aa0a6" stroke-width=".7"${it.type==='rug'?' stroke-dasharray="3 3"':''}/>`}
+ // stair opening from below + stairs on this floor
+ if(below)for(const it of below.items)if(isStairI(it)){const pts=stairShapeD(it).pts.map(([a,c])=>toWorldID(it,a,c));s+=`<polygon points="${pts.map(p=>f2(X(p[0]))+','+f2(Y(p[1]))).join(' ')}" fill="#fff" stroke="#111" stroke-width="1" stroke-dasharray="7 4"/>`;const c=toWorldID(it,0,0);s+=tx(X(c[0]),Y(c[1])+4,L('Шатны нүх','Stair opening'),9.5,'middle','fill="#555"')}
+ for(const it of f.items)if(isStairI(it))s+=stairSym(it,X,Y,u,fi<state.floors.length-1);
+ s+=wallPoche(f,X,Y,u);
+ const tags=opTagsD();for(const o of f.openings)s+=openingSym(f,o,X,Y,u,state.opts.tags!==false?tags.get(o.id):null);
+ // room labels
+ for(const r of f.rooms){const[cx,cy]=centroidD(r.points),A=Math.abs(polyAreaD(r.points)),fin=r.floor;s+=tx(X(cx),Y(cy)-2,r.name,11,'middle','font-weight="700"')+tx(X(cx),Y(cy)+12,A.toFixed(1)+' m²',10,'middle','fill="#444"')}
+ // axes and dimension chains (top and left use this floor's walls; overall from the whole building)
+ const A=axesOf(state.floors[0]),cb=cBounds(f)||b,CB=cAll()||B,ax=A.xs.filter(x=>x>=CB.x0-.01&&x<=CB.x1+.01),ay=A.ys.filter(y=>y>=CB.y0-.01&&y<=CB.y1+.01);
+ const yT=Y(B.y0)-26,xL=X(B.x0)-26,yAx=Y(B.y0)-112,xAx=X(B.x0)-112;
+ ax.forEach((x,i)=>{s+=ln(X(x),yAx+11,X(x),Y(B.y1)+12,.5,'stroke-dasharray="14 4 2 4"','#777')+bubble(X(x),yAx,String(i+1))});
+ ay.forEach((y,i)=>{s+=ln(xAx+11,Y(y),X(B.x1)+12,Y(y),.5,'stroke-dasharray="14 4 2 4"','#777')+bubble(xAx,Y(y),axL(i))});
+ const on=(test)=>f.openings.map(o=>({o,g:opGeom(f,o)})).filter(q=>q.g&&test(q.g));
+ const onTop=on(g=>Math.abs(g.w.y1-g.w.y2)<1e-3&&Math.abs(g.w.y1-cb.y0)<.05),onLeft=on(g=>Math.abs(g.w.x1-g.w.x2)<1e-3&&Math.abs(g.w.x1-cb.x0)<.05),onBot=on(g=>Math.abs(g.w.y1-g.w.y2)<1e-3&&Math.abs(g.w.y1-cb.y1)<.05);
+ if(onTop.length)s+=chainH([cb.x0,cb.x1,...onTop.flatMap(q=>[q.g.cx-q.o.width/2,q.g.cx+q.o.width/2])],yT,X);s+=chainH([CB.x0,CB.x1,...ax],yT-26,X)+chainH([B.x0,B.x1],yT-52,X);
+ if(onLeft.length)s+=chainV([cb.y0,cb.y1,...onLeft.flatMap(q=>[q.g.cy-q.o.width/2,q.g.cy+q.o.width/2])],xL,Y);s+=chainV([CB.y0,CB.y1,...ay],xL-26,Y)+chainV([B.y0,B.y1],xL-52,Y);
+ if(onBot.length)s+=chainH([cb.x0,cb.x1,...onBot.flatMap(q=>[q.g.cx-q.o.width/2,q.g.cx+q.o.width/2])],Y(B.y1)+64,X);
+ // level and section mark
+ s+=lvl(X(b.x0)+20,Y(b.y0)+26,fi===0?'±0.000':lvS(baseOf(fi)));
+ const cut=secCut();if(cut){const L1=cut.axis==='x'?[[cut.c,B.y0-1.1],[cut.c,B.y1+1.1]]:[[B.x0-1.1,cut.c],[B.x1+1.1,cut.c]];const[p1,p2]=L1;s+=ln(X(p1[0]),Y(p1[1]),X(p2[0]),Y(p2[1]),1.6,'stroke-dasharray="18 5 3 5"','#c0392b');for(const p of[p1,p2]){s+=`<circle cx="${f2(X(p[0]))}" cy="${f2(Y(p[1]))}" r="10" fill="#fff" stroke="#c0392b" stroke-width="1.4"/>`+tx(X(p[0]),Y(p[1])+4,'1',11,'middle','font-weight="700" fill="#c0392b"');const dx=cut.axis==='x'?-1:0,dy=cut.axis==='x'?0:-1;s+=`<line x1="${f2(X(p[0])+dx*12)}" y1="${f2(Y(p[1])+dy*12)}" x2="${f2(X(p[0])+dx*30)}" y2="${f2(Y(p[1])+dy*30)}" stroke="#c0392b" stroke-width="2" marker-end="url(#arr)"/>`}}
+ s+=northArrow(1320,92);
+ s+=tx(60,842,L('Хэмжээсийг хананы тэнхлэгээр мм-ээр өгөв. Улаан шугам — 1–1 зүсэлт (A-30).','Dimensions in mm to wall centrelines. Red line — section 1–1 (A-30).'),10.5,'start','fill="#555"');
+ return s}
+
+function elevation(face,sc,ox,oyBase,title){ // oyBase = y of ±0.000 on the sheet
+ const FL=state.floors,B=allBounds(),u=uPer(sc),ro=state.roof,o=ro.type==='flat'?0:ro.overhang,tn=Math.tan(ro.pitch*D2R);let s='';
+ const U=(x,y)=>face==='S'?x:face==='N'?-x:face==='W'?y:-y,DEP=(x,y)=>face==='S'?y:face==='N'?-y:face==='W'?-x:x; // DEP: larger = nearer the viewer
+ const uMin=face==='S'?B.x0:face==='N'?-B.x1:face==='W'?B.y0:-B.y1,X=v=>ox+(v-uMin)*u,Z=z=>oyBase-z*u;
+ const T=state.tech,gz=-T.plinth,apt=state.meta?.kind==='apartment',nx=face==='S'?0:face==='N'?0:face==='W'?-1:1,ny=face==='S'?1:face==='N'?-1:0;
+ // pieces drawn far → near: exterior walls facing the viewer, and roofs
+ const pieces=[];
+ FL.forEach((f,i)=>{const z0=baseOf(i);for(const w of f.walls){if(w.height<1.5||w.thickness<.2)continue;const hz=Math.abs(w.y1-w.y2)<1e-3,vt=Math.abs(w.x1-w.x2)<1e-3;if((ny&&!hz)||(nx&&!vt))continue;
+   const mx=(w.x1+w.x2)/2,my=(w.y1+w.y2)/2,d=w.thickness/2+.25;if(f.rooms.some(r=>inPolyD(mx+nx*d,my+ny*d,r.points)&&!/веранда|veranda|терр|terrace/i.test(r.name)))continue; // not facing outside
+   const us=[U(w.x1,w.y1),U(w.x2,w.y2)];pieces.push({dep:DEP(mx,my)+w.thickness/2,kind:'wall',f,i,z0,w,a0:Math.min(...us)-w.thickness/2,a1:Math.max(...us)+w.thickness/2})}});
+ if(!apt)for(const rr of roofRectsD()){const fl=FL[rr.level];if(!fl)continue;const yTop=baseOf(rr.level)+topH(fl),us=[U(rr.x0,rr.y0),U(rr.x1,rr.y1)],ds=[DEP(rr.x0,rr.y0),DEP(rr.x1,rr.y1)];pieces.push({dep:Math.max(...ds)+.01,kind:'roof',rr,yTop,a0:Math.min(...us),a1:Math.max(...us),along:(face==='S'||face==='N')?rr.w>=rr.h:rr.h>rr.w})}
+ pieces.sort((p,q)=>p.dep-q.dep);
+ for(const pc of pieces){
+  if(pc.kind==='wall'){const{f,z0,w,a0,a1}=pc,H=w.height;s+=`<rect x="${f2(X(a0))}" y="${f2(Z(z0+H))}" width="${f2((a1-a0)*u)}" height="${f2(H*u)}" fill="${w.color||'#f4f1ea'}" stroke="#111" stroke-width="1.4"/>`;if(pc.i===0)s+=box(X(a0),Z(0),(a1-a0)*u,T.plinth*u,'conc',1);
+   for(const op of f.openings){if(op.wallId!==w.id)continue;const g=opGeom(f,op);if(!g)continue;const c=U(g.cx,g.cy),x0=X(c-op.width/2),wd=op.width*u,top=Z(z0+op.sill+op.height),h=op.height*u;
+    if(op.type==='window'){const i2=.06*u;s+=`<rect x="${f2(x0)}" y="${f2(top)}" width="${f2(wd)}" height="${f2(h)}" fill="#fff" stroke="#111" stroke-width="1.3"/><rect x="${f2(x0+i2)}" y="${f2(top+i2)}" width="${f2(wd-2*i2)}" height="${f2(h-2*i2)}" fill="#d7eaf5" stroke="#111" stroke-width=".7"/>`;if(op.width>1)s+=ln(x0+wd/2,top+i2,x0+wd/2,top+h-i2,1.1);s+=ln(x0-.05*u,top+h,x0+wd+.05*u,top+h,2.2)}
+    else if(op.width>2){s+=`<rect x="${f2(x0)}" y="${f2(top)}" width="${f2(wd)}" height="${f2(h)}" fill="#e4e4e0" stroke="#111" stroke-width="1.3"/>`;for(let k=1;k<6;k++)s+=ln(x0,top+h*k/6,x0+wd,top+h*k/6,.5)}
+    else s+=`<rect x="${f2(x0)}" y="${f2(top)}" width="${f2(wd)}" height="${f2(h)}" fill="#c9a27a" stroke="#111" stroke-width="1.3"/><rect x="${f2(x0+.08*u)}" y="${f2(top+.1*u)}" width="${f2(wd-.16*u)}" height="${f2(h*.4)}" fill="none" stroke="#111" stroke-width=".6"/><rect x="${f2(x0+.08*u)}" y="${f2(top+h*.5)}" width="${f2(wd-.16*u)}" height="${f2(h*.42)}" fill="none" stroke="#111" stroke-width=".6"/>`}}
+  else{const{rr,yTop,a0,a1,along}=pc,half=Math.min(rr.w,rr.h)/2,ye=yTop-o*tn,yr=yTop+half*tn,cc=(a0+a1)/2;
+   if(ro.type==='flat'){s+=`<rect x="${f2(X(a0))}" y="${f2(Z(yTop+.75))}" width="${f2((a1-a0)*u)}" height="${f2(.75*u)}" fill="#e9e9e6" stroke="#111" stroke-width="1.3"/>`+ln(X(a0),Z(yTop+.68),X(a1),Z(yTop+.68),.7);continue}
+   const ec=(FL[rr.level].walls.find(w=>w.thickness>=.2)||{}).color||'#f4f1ea';let pts;
+   if(along)pts=ro.type==='hip'?[[a0-o,ye],[a1+o,ye],[a1-half,yr],[a0+half,yr]]:[[a0-o,ye],[a1+o,ye],[a1+o,yr],[a0-o,yr]];
+   else{if(ro.type==='gable')s+=`<polygon points="${[[a0,yTop],[a1,yTop],[cc,yTop+half*tn]].map(([a,z])=>f2(X(a))+','+f2(Z(z))).join(' ')}" fill="${ec}" stroke="#111" stroke-width="1.3"/>`;pts=ro.type==='gable'?[[a0-o,ye],[cc,yr+.22],[a1+o,ye],[a1+o,ye-.2],[cc,yr],[a0-o,ye-.2]]:[[a0-o,ye],[a1+o,ye],[cc,yr]]}
+   s+=`<polygon points="${pts.map(([a,z])=>f2(X(a))+','+f2(Z(z))).join(' ')}" fill="${ro.color}" fill-opacity=".9" stroke="#111" stroke-width="1.5"/>`;
+   if(along&&ro.type==='gable')for(let k=a0-o+.4;k<a1+o;k+=.45)s+=ln(X(k),Z(ye),X(k),Z(yr),.4,'','#fff')}}
+ // ground, levels, dimensions
+ const span=(b)=>{const us=[U(b.x0,b.y0),U(b.x1,b.y1)];return[Math.min(...us),Math.max(...us)]},[g0,g1]=span(B);s+=ln(X(g0)-40,Z(gz),X(g1)+40,Z(gz),2.6)+box(X(g0)-40,Z(gz),(g1-g0)*u+80,.25*u,'earth',.4);
+ FL.forEach((f,i)=>{s+=lvl(X(g1)+30,Z(baseOf(i)),i?lvS(baseOf(i)):'±0.000')});s+=lvl(X(g1)+30,Z(gz),lvS(gz));
+ const H=baseOf(FL.length-1)+topH(FL[FL.length-1]);s+=lvl(X(g1)+30,Z(H),lvS(H));
+ if(!apt&&ro.type!=='flat'){const rs=roofRectsD();if(rs.length){const mx=Math.max(...rs.map(rr=>baseOf(rr.level)+topH(FL[rr.level])+Math.min(rr.w,rr.h)/2*tn));s+=lvl(X(g1)+30,Z(mx),lvS(mx)+L(' нуруу',' ridge'))}}
+ s+=chainH([g0,g1],Z(gz)+44,v=>X(v))+tx(X(g0),Z(gz)+74,title+' · 1:'+sc,13,'start','font-weight="700"');
+ s+=chainV([gz,...FL.map((_,i)=>baseOf(i)),H],X(g0)-30,z=>Z(z));
+ return s}
+function elevSheet(faces){const B=allBounds();if(!B)return ptitle(60,70,L('Фасад','Elevations'),'')+tx(60,140,'Draw walls first.',13);
+ const FL=state.floors,ro=state.roof,o=ro.type==='flat'?0:ro.overhang,rs=roofRectsD(),rTop=rs.length?Math.max(...rs.map(rr=>baseOf(rr.level)+topH(FL[rr.level])+(ro.type==='flat'?.8:Math.min(rr.w,rr.h)/2*Math.tan(ro.pitch*D2R)+.4))):baseOf(FL.length-1)+topH(FL[FL.length-1])+.8,Ht=rTop+state.tech.plinth+1.2;
+ const span=Math.max(...faces.map(f=>(f==='S'||f==='N')?B.w:B.h))+2*o+2,sc=pickScale([50,75,100,150,200],span,Ht,1050,330),u=uPer(sc);let s='';
+ faces.forEach((f,k)=>{const w=((f==='S'||f==='N')?B.w:B.h)*u,ox=60+70+(1050-w)/2,oy=110+k*370+(rTop+.2)*u+10;const nm={S:L('Урд фасад (орох тал)','Front elevation (entrance side)'),N:L('Ар фасад','Rear elevation'),W:L('Зүүн фасад','Left elevation'),E:L('Баруун фасад','Right elevation')}[f];s+=elevation(f,sc,ox,oy,nm)});
+ return ptitle(60,70,L('Фасадууд','Elevations'),'Scale 1:'+sc)+s}
+
+function shSection(){const cut=secCut();if(!cut)return ptitle(60,70,L('Барилгын зүсэлт 1–1','Building section 1–1'),'')+tx(60,140,'Draw walls first.',13);
+ const FL=state.floors,T=state.tech,ro=state.roof,B=cut.B,ax=cut.axis==='x',a0=ax?B.y0:B.x0,a1=ax?B.y1:B.x1,span=a1-a0,o=ro.type==='flat'?0:ro.overhang,tn=Math.tan(ro.pitch*D2R);
+ const topF=FL[FL.length-1],H=baseOf(FL.length-1)+topH(topF),tb=fBounds(topF),half=tb?(ax?tb.h:tb.w)/2:span/2,apt=state.meta?.kind==='apartment',rh=apt?0:ro.type==='flat'?.8:.2+half*tn,D=T.basement?Math.max(T.depth,T.baseH-T.plinth+.25+T.footH):T.depth;
+ const sc=pickScale([50,75,100,150,200],span+2*o+3,H+rh+T.plinth+D+1,900,700),u=uPer(sc),ox=60+90+(900-(span)*u)/2,X=v=>ox+(v-a0)*u,Z0=110+(H+rh+.6)*u,Z=z=>Z0-z*u;let s=ptitle(60,70,L('Барилгын зүсэлт 1–1','Building section 1–1'),'Scale 1:'+sc);
+ const gz=-T.plinth;
+ const crossSpans=f=>{const iv=f.rooms.filter(r=>!/веранда|veranda/i.test(r.name)).map(r=>{const os=r.points.map(p=>ax?p[0]:p[1]),xs=r.points.map(p=>ax?p[1]:p[0]);return cut.c>=Math.min(...os)&&cut.c<=Math.max(...os)?[Math.min(...xs)-.215,Math.max(...xs)+.215]:null}).filter(Boolean).sort((p,q)=>p[0]-q[0]);const out=[];for(const v of iv){const l=out[out.length-1];if(l&&v[0]<=l[1]+.01)l[1]=Math.max(l[1],v[1]);else out.push([...v])}return out};
+ // ground + earth
+ s+=box(X(a0-o-1),Z(gz),(span+2*o+2)*u,(D+.3)*u,'earth',.4)+ln(X(a0-o-1),Z(gz),X(a1+o+1),Z(gz),2.4);
+ // walls cut by the section, per floor
+ const cutWalls=f=>f.walls.filter(w=>w.height>1.5).map(w=>{if(ax){if(Math.abs(w.y1-w.y2)>1e-3)return null;const lo=Math.min(w.x1,w.x2),hi=Math.max(w.x1,w.x2);if(cut.c<lo-w.thickness/2||cut.c>hi+w.thickness/2)return null;return{w,p:w.y1}}else{if(Math.abs(w.x1-w.x2)>1e-3)return null;const lo=Math.min(w.y1,w.y2),hi=Math.max(w.y1,w.y2);if(cut.c<lo-w.thickness/2||cut.c>hi+w.thickness/2)return null;return{w,p:w.x1}}}).filter(Boolean);
+ const ground=cutWalls(FL[0]);
+ // foundations under ground-floor cut walls
+ if(!apt){if(T.basement)s+=`<rect x="${f2(X(a0))}" y="${f2(Z(0))}" width="${f2(span*u)}" height="${f2(T.baseH*u)}" fill="#fff"/>`+box(X(a0),Z(-T.baseH),span*u,.15*u,'conc')+tx(X((a0+a1)/2),Z(-T.baseH/2)+4,'Basement',12,'middle','fill="#555"');
+  for(const{w,p}of ground){const fw=w.thickness>=.2?T.footW:T.footW*.7,ft=w.thickness>=.2?Math.max(T.fwall,w.thickness*.8):Math.max(.25,w.thickness);s+=box(X(p-ft/2),Z(0),ft*u,(T.plinth+D-T.footH)*u,'conc',1.2)+box(X(p-fw/2),Z(-(T.plinth+D)+T.footH),fw*u,T.footH*u,'conc',1.4)+box(X(p-fw/2-.1),Z(-(T.plinth+D)),(fw+.2)*u,.1*u,'grav',.6)}
+  for(const[s0,s1]of crossSpans(FL[0]))s+=box(X(s0),Z(0),(s1-s0)*u,.15*u,'conc')+box(X(s0),Z(-.15),(s1-s0)*u,.15*u,'grav',.6)}
+ const yf=gz-T.frost;if(!apt)s+=ln(X(a0-o-1),Z(yf),X(a1+o+1),Z(yf),1,'stroke-dasharray="8 5"','#1f5fbf')+tx(X(a0-o-1)+4,Z(yf)-5,'Frost depth — check for site',10,'start','fill="#1f5fbf"');
+ FL.forEach((f,i)=>{const z0=baseOf(i),Hf=topH(f),cw=cutWalls(f);
+  for(const{w,p}of cw){const t=w.thickness,mat=t>=.2?'brick':'block';
+   // openings in this wall that the cut passes through
+   const ops=f.openings.filter(q=>q.wallId===w.id).map(q=>({q,g:opGeom(f,q)})).filter(({q,g})=>g&&Math.abs((ax?g.cx:g.cy)-cut.c)<q.width/2);
+   if(!ops.length)s+=box(X(p-t/2),Z(z0+Hf),t*u,Hf*u,mat,1.6);
+   else{const{q}=ops[0],sl=q.type==='door'?0:q.sill,tp=Math.min(Hf,sl+q.height);if(sl>0)s+=box(X(p-t/2),Z(z0+sl),t*u,sl*u,mat,1.6);s+=box(X(p-t/2),Z(z0+Hf),t*u,(Hf-tp)*u,mat,1.6);if(q.type==='window'){s+=`<rect x="${f2(X(p-.04))}" y="${f2(Z(z0+tp))}" width="${f2(.08*u)}" height="${f2((tp-sl)*u)}" fill="#d7eaf5" stroke="#111" stroke-width=".8"/>`}}}
+  // rooms seen in section: labels between cut walls
+  for(const r of f.rooms){const xs=r.points.map(p=>ax?p[1]:p[0]),os=r.points.map(p=>ax?p[0]:p[1]);if(cut.c<Math.min(...os)||cut.c>Math.max(...os))continue;const m=(Math.min(...xs)+Math.max(...xs))/2;s+=tx(X(m),Z(z0+Hf*.45),r.name,10.5,'middle','fill="#444"')}
+  // slab above (to next floor)
+  if(i<FL.length-1){const nb=baseOf(i+1),sl=Math.max(.15,nb-(z0+Hf));const below=f.items.filter(isStairI);let holes=below.map(it=>{const pts=stairShapeD(it).pts.map(([a,c])=>toWorldID(it,a,c)),os=pts.map(p=>ax?p[0]:p[1]),xs=pts.map(p=>ax?p[1]:p[0]);return cut.c>=Math.min(...os)&&cut.c<=Math.max(...os)?[Math.min(...xs),Math.max(...xs)]:null}).filter(Boolean);
+   const spans=crossSpans(FL[i+1]);for(const[s0,s1]of spans){let cur=s0;for(const[h0,h1]of holes.sort((p,q)=>p[0]-q[0])){if(h1<=cur||h0>=s1)continue;if(h0>cur)s+=box(X(cur),Z(nb),(h0-cur)*u,sl*u,'conc',1.2);cur=Math.max(cur,h1)}if(cur<s1)s+=box(X(cur),Z(nb),(s1-cur)*u,sl*u,'conc',1.2)}
+   // stairs cut by the section
+   for(const it of below){const n=stairInfoD(nb-z0).n,rise=(nb-z0)/n,pts=stairShapeD(it).pts.map(([a,c])=>toWorldID(it,a,c)),os=pts.map(p=>ax?p[0]:p[1]),xs=pts.map(p=>ax?p[1]:p[0]);if(cut.c<Math.min(...os)-.05||cut.c>Math.max(...os)+.05)continue;const lo=Math.min(...xs),hi=Math.max(...xs),run=(hi-lo)/Math.max(1,(it.type==='stairs'?n:Math.ceil(n/2)));let d=`M${f2(X(lo))} ${f2(Z(z0))}`;const steps=it.type==='stairs'?n:Math.ceil(n/2);for(let k=0;k<steps;k++)d+=` V${f2(Z(z0+rise*(k+1)))} H${f2(X(Math.min(hi,lo+run*(k+1))))}`;s+=`<path d="${d}" fill="none" stroke="#111" stroke-width="1.3"/>`+ln(X(lo),Z(z0),X(hi),Z(z0+rise*steps),.7)+ln(X(hi),Z(z0+rise*steps)-.9*u,X(hi),Z(z0+rise*steps),.8)}}
+ });
+ // roof: every roof piece the cut passes through
+ if(!apt)for(const rr of roofRectsD()){const os=ax?[rr.x0,rr.x1]:[rr.y0,rr.y1];if(cut.c<os[0]||cut.c>os[1])continue;const yTop=baseOf(rr.level)+topH(FL[rr.level]),c0=(ax?rr.y0:rr.x0)+.215,c1=(ax?rr.y1:rr.x1)-.215,cc=(c0+c1)/2,hf=(c1-c0)/2+.215,along=ax?rr.h>rr.w:rr.w>rr.h;s+=box(X(c0),Z(yTop+.2),(c1-c0)*u,.2*u,'conc',1.2);
+  if(ro.type==='flat'){s+=box(X(c0+.25),Z(yTop+.45),(c1-c0-.5)*u,.25*u,'ins',.8)+box(X(c0),Z(yTop+.85),.25*u,.65*u,'brick')+box(X(c1-.25),Z(yTop+.85),.25*u,.65*u,'brick')}
+  else if(along){const yE=yTop+.2,hh=Math.min(rr.w,rr.h)/2*tn,k=.3;s+=poly([[c0-o,yE+hh],[c1+o,yE+hh],[c1+o,yE+hh-k],[c0-o,yE+hh-k]].map(([a,b])=>[X(a),Z(b)]),'wood')+box(X(c0),Z(yTop+.2+.2),(c1-c0)*u,.2*u,'ins',.6)}
+  else{const yE=yTop+.2,k=.3/Math.cos(ro.pitch*D2R),pts=[[c0-o,yE-o*tn],[cc,yE+hf*tn],[c1+o,yE-o*tn],[c1+o,yE-o*tn-k],[cc,yE+hf*tn-k],[c0-o,yE-o*tn-k]];s+=poly(pts.map(([a,b])=>[X(a),Z(b)]),'wood')+box(X(c0),Z(yTop+.2+.2),(c1-c0)*u,.2*u,'ins',.6)+tx(X(cc),Z(yTop+.2+hf*tn*.45),L('Дээврийн хөндий','Roof space'),10.5,'middle','fill="#555"')}}
+ // levels and dims
+ const lx=X(a1+o+1)+16;s+=lvl(lx,Z(0),'±0.000');FL.forEach((f,i)=>{if(i)s+=lvl(lx,Z(baseOf(i)),lvS(baseOf(i)))});s+=lvl(lx,Z(H),lvS(H));if(!apt&&ro.type!=='flat'&&tb)s+=lvl(lx,Z(H+.2+half*tn),lvS(H+.2+half*tn)+L(' нуруу',' ridge'));s+=lvl(lx,Z(gz),lvS(gz));if(!apt)s+=lvl(lx,Z(-(T.plinth+D)),lvS(-(T.plinth+D)));
+ s+=chainV([0,...FL.map((_,i)=>baseOf(i)),H],X(a0-o-1)-18,Z);
+ s+=chainH([a0,a1,...ground.map(g=>g.p)],Z(-(T.plinth+D))+40,X);
+ // build-up notes
+ let ny=150;const nx=1140;s+=tx(nx,ny-24,L('Бүтэц','Build-ups'),14,'start','font-weight="700"');
+ const blk=(title,lines)=>{s+=tx(nx,ny,title,11.5,'start','font-weight="700"');ny+=16;for(const l of lines){s+=tx(nx+6,ny,'– '+l,10);ny+=14}ny+=10};
+ if(!apt)blk(L('Гадна хана','Exterior wall'),T.layers.map(l=>l[0]+' '+l[1]));
+ blk(L('Давхар хоорондын хучилт','Floor slab'),[L('Шалны өнгөлгөө','Floor finish'),L('Цутгалга 50','Screed 50'),L('Дуу тусгаарлах 30','Sound insulation 30'),L('Төмөр бетон хавтан 200','RC slab 200')]);
+ if(!apt)blk(L('Дээвэр','Roof'),(ro.type==='flat'?T.flatLayers:T.roofLayers).slice(0,7));
+ if(!apt)blk(L('Суурь','Foundation'),[L('Туузан суурь C20/25','Strip footing C20/25')+' '+MM(T.footW)+'×'+MM(T.footH),L('Суурийн хана','Foundation wall')+' '+MM(T.fwall),L('Гүн','Depth')+' '+T.depth.toFixed(2)+' m']);
+ return s}
 
   return buildSheetInner(key);
 }

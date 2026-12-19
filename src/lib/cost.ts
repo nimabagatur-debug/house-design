@@ -1,4 +1,5 @@
 import type { Project } from './types';
+import { roofRects } from './project';
 import { D2R, inPoly, polyArea, wallBounds, wv } from './geometry';
 import { FLOORS, floorFinishName, protoName, CATALOG } from './catalog';
 import { getLang, t } from './i18n';
@@ -6,8 +7,13 @@ import { getLang, t } from './i18n';
 export interface CostLine { grp: string; name: string; qty: number; unit: string; price: number; total: number; floor: string }
 export interface CostResult { L: CostLine[]; sub: number; lab: number; con: number; total: number }
 
-export const money = (v: number) => Math.round(v).toLocaleString('en-US') + ' ₮';
-export const moneyM = (v: number) => (getLang() === 'mn' ? (v / 1e6).toFixed(1) + ' сая ₮' : (v / 1e6).toFixed(1) + 'M ₮');
+// Display currency: all prices are stored in ₮; USD is shown at the project's exchange rate
+let cur: 'MNT' | 'USD' = 'MNT', rate = 3600;
+export const DEFAULT_RATE = 3600;
+export const setCurrency = (p: Project) => { cur = p.costs.currency === 'USD' ? 'USD' : 'MNT'; rate = +(p.costs.rate || DEFAULT_RATE) || DEFAULT_RATE; };
+export const curSym = () => (cur === 'USD' ? '$' : '₮');
+export const money = (v: number) => (cur === 'USD' ? '$' + Math.round(v / rate).toLocaleString('en-US') : Math.round(v).toLocaleString('en-US') + ' ₮');
+export const moneyM = (v: number) => (cur === 'USD' ? '$' + (v / rate / 1000).toFixed(1) + 'k' : getLang() === 'mn' ? (v / 1e6).toFixed(1) + ' сая ₮' : (v / 1e6).toFixed(1) + 'M ₮');
 export const fmtQ = (q: number, u: string) => (u === 'pcs' || u === 'ш' ? String(Math.round(q)) : q.toFixed(q < 10 ? 2 : 1));
 export const finishPrice = (p: Project, c: string) => { const f = floorFinishName(c); return +(f ? p.costs.floors[f[0]] : p.costs.otherFloor) || 0; };
 
@@ -23,7 +29,9 @@ export function calcCost(p: Project): CostResult {
     }
     add(t('gStructure'), t('extWalls'), ext, 'm²', C.wallExt, f.name); add(t('gStructure'), t('intWalls'), int, 'm²', C.wallInt, f.name);
     const b = wallBounds(f);
-    if (i === 0) { const A = f.rooms.reduce((a, r) => a + Math.abs(polyArea(r.points)), 0) || (b ? b.w * b.h : 0); add(t('gStructure'), t('foundation'), A, 'm²', C.foundation, f.name); }
+    const apt = p.meta?.kind === 'apartment';
+    if (i === 0 && apt) { /* apartment: no foundation */ }
+    else if (i === 0) { const A = f.rooms.reduce((a, r) => a + Math.abs(polyArea(r.points)), 0) || (b ? b.w * b.h : 0); add(t('gStructure'), t('foundation'), A, 'm²', C.foundation, f.name); }
     else if (b) add(t('gStructure'), t('floorSlab'), b.w * b.h, 'm²', C.slab, f.name);
     add(t('gOpenings'), t('doors'), f.openings.filter((o) => o.type === 'door').length, pcs, C.door, f.name);
     add(t('gOpenings'), t('windowsArea'), f.openings.filter((o) => o.type === 'window').reduce((a, o) => a + o.width * o.height, 0), 'm²', C.window, f.name);
@@ -32,8 +40,7 @@ export function calcCost(p: Project): CostResult {
     for (const it of f.items) cnt[it.type] = (cnt[it.type] || 0) + 1;
     for (const k in cnt) add(t('gFurniture'), protoName(k), cnt[k], pcs, C.furn[k], f.name);
   });
-  const top = p.floors[p.floors.length - 1], b = wallBounds(top);
-  if (b) { const ro = p.roof, o = ro.type === 'flat' ? 0 : ro.overhang; add(t('gStructure'), `${t('roofItem')} — ${t(ro.type)}`, (b.w + 2 * o) * (b.h + 2 * o) / (ro.type === 'flat' ? 1 : Math.cos(ro.pitch * D2R)), 'm²', C.roof, top.name); }
+  if (p.meta?.kind !== 'apartment') { const ro = p.roof, o = ro.type === 'flat' ? 0 : ro.overhang; let A = 0; for (const b of roofRects(p)) A += (b.w + 2 * o) * (b.h + 2 * o) / (ro.type === 'flat' ? 1 : Math.cos(ro.pitch * D2R)); add(t('gStructure'), `${t('roofItem')} — ${t(ro.type)}`, A, 'm²', C.roof, p.floors[p.floors.length - 1].name); }
   const order = [t('gStructure'), t('gOpenings'), t('gFinishes'), t('gFurniture')];
   L.sort((a, b) => order.indexOf(a.grp) - order.indexOf(b.grp));
   const sub = L.reduce((a, l) => a + l.total, 0), lab = sub * (+C.labour || 0) / 100, con = (sub + lab) * (+C.contingency || 0) / 100;

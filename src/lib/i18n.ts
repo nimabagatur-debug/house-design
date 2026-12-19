@@ -36,7 +36,7 @@ const D = {
   // editor tools
   tSelect: ['Сонгох', 'Select'], tWall: ['Хана', 'Wall'], tRoom: ['Өрөө', 'Room'], tDoor: ['Хаалга', 'Door'], tWindow: ['Цонх', 'Window'], tPan: ['Гүйлгэх', 'Pan'],
   undo: ['Буцаах', 'Undo'], redo: ['Дахих', 'Redo'],
-  v2d: ['2D', '2D'], v3d: ['3D', '3D'], vCost: ['Төсөв', 'Cost'], vDraw: ['Зураг', 'Drawings'],
+  v2d: ['2D', '2D'], v3d: ['3D', '3D'], vCost: ['Төсөв', 'Cost'], vDraw: ['Зураг', 'Drawings'], vSpec: ['Үзүүлэлт', 'Specs'],
   file: ['Файл', 'File'], exportJson: ['Төсөл татах (.json)', 'Download project (.json)'], importJson: ['Төсөл нээх (.json)', 'Open project (.json)'],
   exportPng: ['Зургийг PNG-ээр', 'Plan as PNG'], home: ['Нүүр хуудас', 'Home'],
   hSelect: ['Дарж сонгоно · чирж зөөнө · Del устгана · Q/E эргүүлнэ · хоосон газар чирж гүйлгэнэ', 'Click to select · drag to move · Del deletes · Q/E rotate · drag empty space to pan'],
@@ -112,6 +112,8 @@ export type Key = keyof typeof D;
 let lang: Lang = 'mn';
 export const setLang = (l: Lang) => { lang = l; };
 export const getLang = () => lang;
+/** Inline pair for strings used in one place: L('Монгол', 'English') */
+export const L = (mn: string, en: string) => (lang === 'mn' ? mn : en);
 export function t(k: Key, vars?: Record<string, string | number>): string {
   let s: string = D[k][lang === 'mn' ? 0 : 1];
   if (vars) for (const v in vars) s = s.replace(`{${v}}`, String(vars[v]));

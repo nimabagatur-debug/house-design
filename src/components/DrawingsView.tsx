@@ -1,4 +1,5 @@
 'use client';
+import { fromU, toU, uLen } from '@/lib/units';
 import { useMemo, useState } from 'react';
 import { useEditor, useLiveEdit } from '@/store/editor';
 import { t } from '@/lib/i18n';
@@ -6,7 +7,7 @@ import { buildSheet, sheetList, svgPng, type SheetKey } from '@/lib/drawings';
 import { Btn, Check, NumField, SelectField, TextField, download, safeName } from './ui';
 import { Icon } from './Icon';
 import type { WallLayer } from '@/lib/types';
-import { getLang } from '@/lib/i18n';
+import { getLang, L } from '@/lib/i18n';
 
 const MATS: [string, string, string][] = [['plaster', 'Шавардлага', 'Plaster'], ['brick', 'Тоосго', 'Brick'], ['block', 'Блок', 'Block'], ['conc', 'Бетон', 'Concrete'], ['ins', 'Дулаалга', 'Insulation'], ['wood', 'Мод', 'Timber']];
 const cm = (m: number) => Math.round(m * 100);
@@ -16,11 +17,13 @@ export default function DrawingsView() {
   const rev = useEditor((s) => s.rev);
   useEditor((s) => s.lang);
   const mutate = useEditor((s) => s.mutate), toast = useEditor((s) => s.showToast);
-  const [key, setKey] = useState<SheetKey>('found');
+  const [key, setKey0] = useState<SheetKey>('cover');
   const [png, setPng] = useState<string | null>(null);
   const svg = useMemo(() => buildSheet(p, key), [p, rev, key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const sheets = sheetList();
-  const [, title, no] = sheets.find((s) => s[0] === key)!;
+  const sheets = sheetList(p);
+  const cur = sheets.find((s) => s[0] === key) || sheets[0];
+  const [, title, no] = cur;
+  const setKey = setKey0;
   const T = p.tech, ro = p.roof;
   const le = useLiveEdit();
   const live = (fn: () => void) => le.live(() => fn());
@@ -38,15 +41,15 @@ export default function DrawingsView() {
           <div className="flex flex-col gap-3 border-t border-line pt-3 dark:border-line-dark">
             {key === 'found' && <>
               <div className="grid grid-cols-2 gap-2">
-                <NumField label={t('footDepth')} unit="cm" value={cm(T.depth)} onChange={(v) => live(() => { T.depth = Math.min(6, Math.max(.5, v / 100)); })} onCommit={commit} />
-                <NumField label={t('frostDepth')} unit="cm" value={cm(T.frost)} onChange={(v) => live(() => { T.frost = Math.min(6, Math.max(0, v / 100)); })} onCommit={commit} />
-                <NumField label={t('footW')} unit="cm" value={cm(T.footW)} onChange={(v) => live(() => { T.footW = Math.min(3, Math.max(.2, v / 100)); })} onCommit={commit} />
-                <NumField label={t('footH')} unit="cm" value={cm(T.footH)} onChange={(v) => live(() => { T.footH = Math.min(2, Math.max(.15, v / 100)); })} onCommit={commit} />
-                <NumField label={t('fwall')} unit="cm" value={cm(T.fwall)} onChange={(v) => live(() => { T.fwall = Math.min(1, Math.max(.15, v / 100)); })} onCommit={commit} />
-                <NumField label={t('plinth')} unit="cm" value={cm(T.plinth)} onChange={(v) => live(() => { T.plinth = Math.min(1.5, Math.max(0, v / 100)); })} onCommit={commit} />
+                <NumField label={t('footDepth')} unit={uLen()} value={toU(T.depth)} onChange={(v) => live(() => { T.depth = Math.min(6, Math.max(.5, fromU(v))); })} onCommit={commit} />
+                <NumField label={t('frostDepth')} unit={uLen()} value={toU(T.frost)} onChange={(v) => live(() => { T.frost = Math.min(6, Math.max(0, fromU(v))); })} onCommit={commit} />
+                <NumField label={t('footW')} unit={uLen()} value={toU(T.footW)} onChange={(v) => live(() => { T.footW = Math.min(3, Math.max(.2, fromU(v))); })} onCommit={commit} />
+                <NumField label={t('footH')} unit={uLen()} value={toU(T.footH)} onChange={(v) => live(() => { T.footH = Math.min(2, Math.max(.15, fromU(v))); })} onCommit={commit} />
+                <NumField label={t('fwall')} unit={uLen()} value={toU(T.fwall)} onChange={(v) => live(() => { T.fwall = Math.min(1, Math.max(.15, fromU(v))); })} onCommit={commit} />
+                <NumField label={t('plinth')} unit={uLen()} value={toU(T.plinth)} onChange={(v) => live(() => { T.plinth = Math.min(1.5, Math.max(0, fromU(v))); })} onCommit={commit} />
               </div>
               <Check label={t('basement')} checked={T.basement} onChange={(v) => mutate((P) => { P.tech.basement = v; })} />
-              {T.basement && <NumField label={t('baseH')} unit="cm" value={cm(T.baseH)} onChange={(v) => live(() => { T.baseH = Math.min(5, Math.max(1.8, v / 100)); })} onCommit={commit} />}
+              {T.basement && <NumField label={t('baseH')} unit={uLen()} value={toU(T.baseH)} onChange={(v) => live(() => { T.baseH = Math.min(5, Math.max(1.8, fromU(v))); })} onCommit={commit} />}
               <p className="text-xs text-ink-soft dark:text-slate-400">{t('footNote')}</p>
             </>}
             {key === 'wall' && <>
@@ -65,9 +68,9 @@ export default function DrawingsView() {
               <SelectField label={t('roofType')} value={ro.type} options={[['gable', t('gable')], ['hip', t('hip')], ['flat', t('flat')]]} onChange={(v) => mutate((P) => { P.roof.type = v as typeof ro.type; })} />
               <div className="grid grid-cols-2 gap-2">
                 <NumField label={t('pitch')} unit="°" value={ro.pitch} onChange={(v) => live(() => { ro.pitch = Math.min(60, Math.max(5, v)); })} onCommit={commit} />
-                <NumField label={t('overhang')} unit="cm" value={cm(ro.overhang)} onChange={(v) => live(() => { ro.overhang = Math.min(2, Math.max(0, v / 100)); })} onCommit={commit} />
-                <NumField label={t('rafSp')} unit="cm" value={cm(T.rafSp)} onChange={(v) => live(() => { T.rafSp = Math.min(1.2, Math.max(.3, v / 100)); })} onCommit={commit} />
-                <NumField label={t('sheetW')} unit="cm" value={cm(T.sheetW)} onChange={(v) => live(() => { T.sheetW = Math.min(2, Math.max(.5, v / 100)); })} onCommit={commit} />
+                <NumField label={t('overhang')} unit={uLen()} value={toU(ro.overhang)} onChange={(v) => live(() => { ro.overhang = Math.min(2, Math.max(0, fromU(v))); })} onCommit={commit} />
+                <NumField label={t('rafSp')} unit={uLen()} value={toU(T.rafSp)} onChange={(v) => live(() => { T.rafSp = Math.min(1.2, Math.max(.3, fromU(v))); })} onCommit={commit} />
+                <NumField label={t('sheetW')} unit={uLen()} value={toU(T.sheetW)} onChange={(v) => live(() => { T.sheetW = Math.min(2, Math.max(.5, fromU(v))); })} onCommit={commit} />
               </div>
               <TextField label={t('rafter')} value={T.rafter} onChange={(v) => live(() => { T.rafter = v || '50×200'; })} onCommit={commit} />
               <label className="flex flex-col gap-1 text-xs font-semibold text-ink-soft dark:text-slate-400">{t('roofLayersL')}
@@ -76,7 +79,13 @@ export default function DrawingsView() {
                   className="rounded-xl border border-line bg-paper/60 p-2 text-[13px] font-normal text-ink dark:border-line-dark dark:bg-paper-dark dark:text-slate-100" />
               </label>
             </>}
-            {key === 'open' && <>
+            {key === 'sect' && <>
+              <label className="flex flex-col gap-2 text-xs font-semibold text-ink-soft dark:text-slate-400">{L('Зүсэлтийн байрлал', 'Section position')}
+                <input type="range" min={0.05} max={0.95} step={0.01} value={T.secAt ?? 0.5} onChange={(e) => live(() => { T.secAt = +e.target.value; })} onPointerUp={commit} onKeyUp={commit} className="accent-[#2f6fed]" /></label>
+              <Btn onClick={() => mutate((P) => { P.tech.secAt = null; })}>{L('Шатаар дайруулах', 'Cut through the stairs')}</Btn>
+              <p className="text-xs text-ink-soft dark:text-slate-400">{L('Зүсэлтийн шугам (улаан) план дээр харагдана.', 'The section line (red) is shown on the floor plans.')}</p>
+            </>}
+            {(key.startsWith('plan') || key === 'open') && <>
               <Check label={t('showTags')} checked={p.opts.tags} onChange={(v) => mutate((P) => { P.opts.tags = v; })} />
               <p className="text-xs text-ink-soft dark:text-slate-400">{t('tagsNote')}</p>
             </>}
@@ -85,6 +94,7 @@ export default function DrawingsView() {
             <Btn onClick={() => svgPng(svg).then(setPng).catch(() => toast('PNG error'))}><Icon n="image" size={16} />{t('png')}</Btn>
             <Btn onClick={() => download(URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })), `${safeName(p.name)}-${no}.svg`)}><Icon n="dl" size={16} />{t('svg')}</Btn>
             <Btn kind="dark" onClick={() => { const el = document.getElementById('print-area'); if (el) el.innerHTML = svg; toast(t('printHint'), 4000); setTimeout(() => { try { window.print(); } catch { /* blocked */ } }, 200); }}><Icon n="print" size={16} />{t('printPdf')}</Btn>
+            <Btn kind="primary" onClick={() => { const el = document.getElementById('print-area'); if (el) el.innerHTML = sheets.map(([k]) => `<div class="print-page">${buildSheet(p, k)}</div>`).join(''); toast(t('printHint'), 4000); setTimeout(() => { try { window.print(); } catch { /* blocked */ } }, 300); }}><Icon n="print" size={16} />{L(`Бүх ${sheets.length} хуудас / PDF`, `All ${sheets.length} sheets / PDF`)}</Btn>
           </div>
           <p className="text-xs leading-relaxed text-ink-soft dark:text-slate-400">{t('drawNote')}</p>
         </aside>
