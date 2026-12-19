@@ -1,4 +1,5 @@
 const P: Record<string, string> = {
+  fence: '<path d="M4 21V7l2-3 2 3v14M16 21V7l2-3 2 3v14M8 10h8M8 16h8M3 21h18"/>',
   dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/>',
   check: '<path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>', wand: '<path d="M4 20L16 8M14 4v3M12 6h3M19 9v3M17.5 10.5h3M18 3v2M17 4h2"/>', box3: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"/>', building: '<path d="M4 21V5l8-2v18M12 8l8 2v11M8 9v.01M8 13v.01M8 17v.01M16 13v.01M16 17v.01M2 21h20"/>', phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', cut: '<path d="M4 12h16M8 6l-4 6 4 6M16 6l4 6-4 6"/>',
   sel: '<path d="M6 4l12 8-5 1-3 5z"/>', wall: '<path d="M3 10h18v4H3z"/>', room: '<rect x="4" y="4" width="16" height="16"/>',

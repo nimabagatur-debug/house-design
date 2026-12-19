@@ -4,7 +4,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
-import { buildHouse, disposeGroup, type Built } from '@/lib/scene3d';
+import { buildHouse, buildSite, disposeGroup, type Built } from '@/lib/scene3d';
 import { useEditor } from '@/store/editor';
 import { t } from '@/lib/i18n';
 import { baseOf } from '@/lib/project';
@@ -27,6 +27,14 @@ function Ground({ real, cen }: { real: boolean; cen: Built['cen'] }) {
     <mesh rotation-x={-Math.PI / 2} position={[cen.x, -0.02, cen.z]} receiveShadow geometry={grass}><meshStandardMaterial color="#9bb874" map={TEX.grass()} roughness={1} /></mesh>
     {apron && <mesh rotation-x={-Math.PI / 2} position={[apron.x, -0.005, apron.z]} receiveShadow geometry={apron.g}><meshStandardMaterial color="#d6d0c6" map={TEX.paving()} roughness={.95} /></mesh>}
   </>;
+}
+
+/** Fence and outbuildings from the Plot tab */
+function SiteMesh() {
+  const p = useEditor((s) => s.project)!, rev = useEditor((s) => s.rev);
+  const g = useMemo(() => buildSite(p), [p, rev]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (g) disposeGroup(g); }, [g]);
+  return g ? <primitive object={g} /> : null;
 }
 
 /** Section cut: clips every material of the house against one plane */
@@ -135,6 +143,7 @@ export default function View3D() {
         <Sun cen={built.cen} />
         <Ground real={real} cen={built.cen} />
         <House built={built} />
+        <SiteMesh />
         <Section built={built} axis={sec} pos={secPos} />
         <OrbitControls ref={controls as never} makeDefault enabled={cam === 'orbit'} enableDamping maxPolarAngle={Math.PI / 2 - 0.03} minDistance={1} maxDistance={150} />
         <CameraRig cen={built.cen} cam={cam} fitKey={fitKey} controls={controls} />

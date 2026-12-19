@@ -36,7 +36,7 @@ const D = {
   // editor tools
   tSelect: ['Сонгох', 'Select'], tWall: ['Хана', 'Wall'], tRoom: ['Өрөө', 'Room'], tDoor: ['Хаалга', 'Door'], tWindow: ['Цонх', 'Window'], tPan: ['Гүйлгэх', 'Pan'],
   undo: ['Буцаах', 'Undo'], redo: ['Дахих', 'Redo'],
-  v2d: ['2D', '2D'], v3d: ['3D', '3D'], vCost: ['Төсөв', 'Cost'], vDraw: ['Зураг', 'Drawings'], vSpec: ['Үзүүлэлт', 'Specs'],
+  v2d: ['2D', '2D'], v3d: ['3D', '3D'], vCost: ['Төсөв', 'Cost'], vDraw: ['Зураг', 'Drawings'], vSpec: ['Үзүүлэлт', 'Specs'], vSite: ['Хашаа', 'Plot'],
   file: ['Файл', 'File'], exportJson: ['Төсөл татах (.json)', 'Download project (.json)'], importJson: ['Төсөл нээх (.json)', 'Open project (.json)'],
   exportPng: ['Зургийг PNG-ээр', 'Plan as PNG'], home: ['Нүүр хуудас', 'Home'],
   hSelect: ['Дарж сонгоно · чирж зөөнө · Del устгана · Q/E эргүүлнэ · хоосон газар чирж гүйлгэнэ', 'Click to select · drag to move · Del deletes · Q/E rotate · drag empty space to pan'],

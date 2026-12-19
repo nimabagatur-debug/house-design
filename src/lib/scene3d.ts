@@ -59,6 +59,20 @@ export function buildHouse(state: Project, opts: BuildOpts): Built {
   const Sp=(r,c,x,y,z,sy=1)=>{const m=new T.Mesh(new T.SphereGeometry(r,20,14),M(c));m.position.set(x,y,z);m.scale.y=sy;m.castShadow=true;g.add(m);return m};
   const legs=(lh,lw,c,ix=.06,iz=.06)=>{for(const sx of[-1,1])for(const sz of[-1,1])B(lw,lh,lw,c,sx*(w/2-ix),0,sz*(d/2-iz))};
   switch(it.type){
+  case'ger_stove':{B(w,h*.75,d,col,0,0,0,{m:.4,r:.5});B(w*.9,.03,d*.9,'#222',0,h*.75);C(.07,.07,2.2,'#555',0,h*.75,-d*.3,{m:.6});break}
+  case'coal_boiler':{B(w,h,d,col,0,0,0,{m:.3,r:.5});B(w*.5,h*.25,.02,'#222',0,h*.15,d/2);C(.08,.08,1.2,'#777',0,h,-d*.2,{m:.6});break}
+  case'radiator':case'elec_heater':case'heat_store':{const n=Math.max(4,Math.round(w/.08));for(let i=0;i<n;i++)B(w/n*.7,h,d,col,-w/2+w/n*(i+.5),.1,0,{r:.4});break}
+  case'water_heater':C(w/2,w/2,h,col,0,.6,0,{r:.3});break;
+  case'sauna_heater':{B(w,h*.6,d,'#333',0,0,0,{m:.4});for(let i=0;i<8;i++)C(.06,.06,.08,'#7a7a7a',(i%3-1)*.13,h*.6,(Math.floor(i/3)-1)*.13);break}
+  case'avdar':case'altar':{B(w,h,d,col,0,0,0,{r:.5});B(w*.84,h*.7,.012,'#f0c24b',0,h*.15,d/2,{m:.5,r:.4});B(w*.76,h*.6,.014,col,0,h*.2,d/2+.006);break}
+  case'low_table':{B(w,.05,d,col,0,h-.05,0,{r:.5});legs(h-.05,.05,shade(col,-.25));B(w*.8,.006,d*.7,'#f0c24b',0,h,0,{m:.4});break}
+  case'stool':C(w/2,w/2*.9,h,col);break;
+  case'ger_bed':{B(w,.35,d,col);B(w,.9,.06,col,0,0,-d/2+.03);B(w*.96,h-.35,d*.9,'#efe4cc',0,.35,d*.04);break}
+  case'khoimor_rug':{const m=B(w,.012,d,col,0,0,0,{r:1});m.castShadow=false;B(w*.86,.004,d*.8,'#f0c24b',0,.012,0,{r:1});break}
+  case'bunk_bed':{for(const y0 of[.25,1.2]){B(w,.15,d,shade(col,-.2),0,y0);B(w*.96,.14,d*.94,'#f6f2ea',0,y0+.15)}for(const sx of[-1,1])for(const sz of[-1,1])B(.06,h,.06,shade(col,-.3),sx*(w/2-.03),0,sz*(d/2-.03));break}
+  case'crib':{B(w,.05,d,col,0,.35);for(const sz of[-1,1])B(w,h,.03,col,0,0,sz*(d/2-.015));for(let i=0;i<=8;i++)for(const sx of[-1,1])B(.02,h-.35,.02,col,sx*(w/2-.01),.35,-d/2+d*i/8);break}
+  case'piano':{B(w,h,d*.55,col,0,0,-d*.22,{r:.25});B(w,.05,d*.45,col,0,.72,d*.22,{r:.25});B(w*.9,.02,d*.3,'#f6f6f6',0,.77,d*.22);break}
+  case'sofa_l':{B(w,.42,d*.45,col,0,0,-d*.275);B(w*.38,.42,d,col,w*.31,0,0);B(w,.4,.2,shade(col,-.15),0,.42,-d/2+.1);B(.2,.4,d,shade(col,-.15),w/2-.1,.42,0);break}
   case'bed_double':case'bed_single':{const fh=Math.min(.28,h*.55);B(w,fh,d,'#7d6450');B(w*.97,h-fh,d*.93,'#f6f2ea',0,fh,d*.035);B(w,Math.max(h+.45,.9),.07,'#6f5644',0,0,-d/2+.035);const n=it.type==='bed_double'?2:1,gp=w*.06,pw=(w-gp*(n+1))/n;for(let i=0;i<n;i++)B(pw,.12,.32,'#ffffff',-w/2+gp+pw/2+i*(pw+gp),h,-d/2+.3);B(w*.99,.05,d*.64,col,0,h-.02,d*.17);break}
   case'sofa':case'armchair':{const sh=.42*Math.min(1,h/.85),a=Math.min(.18,w*.15);B(w,sh*.55,d,dk);B(w-2*a,sh*.45,d-.22,col,0,sh*.55,.11);B(w,h-sh*.55,.22,col,0,sh*.55,-d/2+.11);for(const s of[-1,1])B(a,sh*.45+.18,d,col,s*(w/2-a/2),sh*.55);break}
   case'coffee_table':case'dining_table':case'desk':{B(w,.04,d,col,0,h-.04);legs(h-.04,.05,dk);if(it.type==='desk')B(.4,h*.35,d-.08,col,w/2-.25,h*.65-.04,0);break}
@@ -104,3 +118,38 @@ export function buildHouse(state: Project, opts: BuildOpts): Built {
 }
 
 export function disposeGroup(g: T.Object3D) { g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+
+/** Plot: fence with a gate gap and simple outbuildings (ger, toilet, sauna, garage, trees…) */
+export function buildSite(state: Project): T.Group | null {
+  const S = state.site; if (!S) return null;
+  const g = new T.Group(), Mm = (c, o = {}) => M(c, o);
+  const box = (w, h, d, c, x, y, z, rot = 0, o = {}) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), Mm(c, o)); m.position.set(x, y + h / 2, z); m.rotation.y = rot; m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+  const cyl = (rt, rb, h, c, x, y, z, seg = 24, o = {}) => { const m = new T.Mesh(new T.CylinderGeometry(rt, rb, h, seg), Mm(c, o)); m.position.set(x, y + h / 2, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+  // fence 2 m, wooden boards; a 3.5 m gap where the gate is
+  const gate = S.items.find((i) => i.type === 'gate'), fh = 2, ft = .06, col = '#8a6446';
+  const edges = [[S.x0, S.y0, S.x0 + S.w, S.y0], [S.x0 + S.w, S.y0, S.x0 + S.w, S.y0 + S.d], [S.x0 + S.w, S.y0 + S.d, S.x0, S.y0 + S.d], [S.x0, S.y0 + S.d, S.x0, S.y0]];
+  for (const [x1, y1, x2, y2] of edges) {
+    const L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L, ang = -Math.atan2(uy, ux);
+    let cuts = [];
+    if (gate) { const t = (gate.x - x1) * ux + (gate.y - y1) * uy, off = Math.abs(-(gate.x - x1) * uy + (gate.y - y1) * ux); if (off < 1 && t > 0 && t < L) cuts.push([t - gate.w / 2, t + gate.w / 2]); }
+    let s0 = 0; for (const [a, b] of [...cuts, [L, L]]) { if (a > s0) { const m = (s0 + a) / 2; box(a - s0, fh, ft, col, x1 + ux * m, 0, y1 + uy * m, ang, { r: .9 }); } s0 = b; }
+    for (let s = 0; s <= L; s += 2.5) { if (cuts.some(([a, b]) => s > a && s < b)) continue; box(.1, fh + .1, .1, '#5c4a3a', x1 + ux * s, 0, y1 + uy * s); }
+  }
+  for (const it of S.items) {
+    const r = -(it.rot || 0) * D2R, w = it.w, d = it.d, x = it.x, z = it.y;
+    switch (it.type) {
+      case 'ger': { const R = w / 2; cyl(R, R, 1.6, '#f4f1ea', x, 0, z, 40, { r: .95 }); const roof = cyl(.45, R + .1, 1.1, '#efe9dc', x, 1.6, z, 40, { r: .95 }); roof.castShadow = true; cyl(.5, .5, .08, '#c4572e', x, 2.7, z, 24); box(.9, 1.5, .1, '#c4572e', x, 0, z + R, 0); cyl(.08, .08, 1.2, '#555', x, 2.6, z - .3, 12, { m: .5 }); break; }
+      case 'toilet': box(w, 2.2, d, '#8a6446', x, 0, z, r, { r: .9 }); box(w + .2, .08, d + .2, '#5c4a3a', x, 2.2, z, r); break;
+      case 'well': cyl(w / 2, w / 2, 1.2, '#3a7fb5', x, 0, z, 24, { r: .5 }); break;
+      case 'sauna': case 'shed': case 'coal': case 'garage': { const h = it.type === 'garage' ? 2.8 : it.type === 'coal' ? 1.8 : 2.5, c = it.type === 'garage' ? '#d6d6d2' : it.type === 'coal' ? '#4b4f52' : '#a47b55'; box(w, h, d, c, x, 0, z, r, { r: .85 }); box(w + .4, .12, d + .4, '#3d3f42', x, h, z, r); break; }
+      case 'greenhouse': box(w, 2.2, d, '#cfe8d8', x, 0, z, r, { op: .45, r: .1 }); break;
+      case 'garden': { const m = box(w, .15, d, '#6b4f3a', x, 0, z, r, { r: 1 }); m.castShadow = false; for (let k = -d / 2 + .5; k < d / 2; k += .8) box(w * .9, .25, .25, '#6f9a45', x + Math.sin(-r) * k, .1, z + Math.cos(r) * k, r, { r: 1 }); break; }
+      case 'tree': cyl(.15, .2, 1.6, '#6b4f3a', x, 0, z, 10); { const m = new T.Mesh(new T.SphereGeometry(w / 2, 16, 12), Mm('#5d8a4e', { r: 1 })); m.position.set(x, 1.6 + w * .4, z); m.castShadow = true; g.add(m); } break;
+      case 'play': { const m = box(w, .05, d, '#f0b84d', x, 0, z, r, { r: 1 }); m.castShadow = false; box(.1, 2, .1, '#c4572e', x - w / 3, 0, z); box(.1, 2, .1, '#c4572e', x + w / 3, 0, z); box(w * .7, .1, .1, '#c4572e', x, 2, z); break; }
+      case 'car': { const m = box(w, .03, d, '#bdbdb8', x, 0, z, r, { r: 1 }); m.castShadow = false; box(1.75, .8, 4.2, '#2f6fed', x, .25, z, r, { m: .4, r: .35 }); box(1.5, .55, 2.2, '#1d3f8a', x, 1.05, z, r, { m: .3, r: .2 }); break; }
+      case 'gate': box(w, 1.9, .08, '#5c4a3a', x, 0, z, r, { r: .8 }); break;
+      default: box(w, 1, d, '#999', x, 0, z, r);
+    }
+  }
+  return g;
+}

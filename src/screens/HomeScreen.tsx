@@ -5,6 +5,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Icon, Logo } from '@/components/Icon';
 import { LangTheme } from '@/components/LangTheme';
 import { MiniPlan } from '@/components/MiniPlan';
+import dynamic from 'next/dynamic';
+import { projectArea } from '@/lib/project';
+const HeroHouse3D = dynamic(() => import('@/components/HeroHouse3D'), { ssr: false, loading: () => <div className="h-full w-full animate-pulse bg-[#cfe2f1] dark:bg-[#1b2a38]" /> });
 import { Toast } from '@/components/Toast';
 import { useEditor } from '@/store/editor';
 import { t } from '@/lib/i18n';
@@ -25,13 +28,19 @@ export default function HomeScreen() {
   const { email, cloud } = useUser();
   const [list, setList] = useState<ProjectMeta[] | null>(null);
   const [wiz, setWiz] = useState(false);
+  const [allSamples, setAllSamples] = useState(false);
   const [partners, setPartners] = useState<Partner[]>([]);
   const [contact, setContact] = useState<Partner | null>(null);
   useEffect(() => { listPartners().then(setPartners).catch(() => {}); }, []);
   const refresh = () => listProjects().then(setList).catch(() => setList([]));
   useEffect(() => { refresh(); }, [email]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const preview = useMemo(() => SAMPLES[2].make(), [lang]);
+  // random house for the hero card, made in the browser (a new one on every visit and on the dice button)
+  const [hero, setHero] = useState<Project | null>(null);
+  const [heroTab, setHeroTab] = useState<'3d' | '2d'>('3d');
+  const roll = () => setHero(randomGood(Date.now(), validate));
+  useEffect(() => { roll(); }, [lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const theme = useEditor((s) => s.theme);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const samples = useMemo(() => SAMPLES.map((s) => ({ s, p: s.make() })), [lang]);
 
@@ -74,16 +83,31 @@ export default function HomeScreen() {
               ))}
             </ol>
           </div>
-          <button onClick={() => start(SAMPLES[2].make())} className="group flex min-w-0 flex-col gap-3 rounded-[20px] border border-line bg-white p-5 text-left shadow-[0_20px_50px_rgba(32,41,50,.08)] transition hover:border-accent dark:border-line-dark dark:bg-panel-dark">
-            <span className="flex flex-wrap items-center justify-between gap-1"><b className="text-[15px]">{SAMPLES[2].title()}</b><span className="text-sm text-ink-soft dark:text-slate-400">{SAMPLES[2].desc()}</span></span>
-            <span className="grid grid-cols-2 gap-2">{preview.floors.map((f, i) => <span key={f.id} className="flex flex-col items-center rounded-xl bg-[#fbfcfd] p-2 dark:bg-paper-dark"><MiniPlan p={preview} floor={i} w={300} h={250} detail /><span className="text-xs font-semibold text-ink-soft dark:text-slate-400">{f.name}</span></span>)}</span>
-          </button>
+          <div className="flex min-w-0 flex-col gap-3 rounded-[20px] border border-line bg-white p-4 shadow-[0_20px_50px_rgba(32,41,50,.08)] dark:border-line-dark dark:bg-panel-dark sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex min-w-0 flex-col"><b className="truncate text-[15px]">{L('Санамсаргүй байшин', 'Random house')}</b>
+                <span className="text-sm text-ink-soft dark:text-slate-400">{hero ? `${hero.floors.length} ${L('давхар', hero.floors.length > 1 ? 'storeys' : 'storey')} · ${hero.floors.reduce((a, f) => a + f.rooms.length, 0)} ${L('өрөө', 'rooms')} · ${projectArea(hero).toFixed(0)} m²` : '…'}</span></span>
+              <span className="flex gap-1.5">
+                <span className="flex rounded-xl bg-paper p-1 dark:bg-paper-dark" role="tablist">{(['3d', '2d'] as const).map((k) => <button key={k} role="tab" aria-selected={heroTab === k} onClick={() => setHeroTab(k)} className={`rounded-lg px-3 py-1.5 text-sm font-bold ${heroTab === k ? 'bg-white shadow-sm dark:bg-panel-dark' : 'text-ink-soft dark:text-slate-400'}`}>{k.toUpperCase()}</button>)}</span>
+                <button onClick={roll} aria-label={L('Өөр байшин', 'Another house')} title={L('Өөр байшин', 'Another house')} className="flex h-10 w-10 items-center justify-center rounded-xl border border-line hover:bg-paper dark:border-line-dark dark:hover:bg-paper-dark"><Icon n="dice" size={20} /></button>
+              </span>
+            </div>
+            <div className="relative h-[300px] overflow-hidden rounded-xl sm:h-[340px]">
+              {hero && heroTab === '3d' && <HeroHouse3D key={hero.id} p={hero} dark={theme === 'dark'} />}
+              {hero && heroTab === '2d' && <div className={`grid h-full gap-2 ${hero.floors.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>{hero.floors.map((f, i) => <div key={f.id} className="flex min-w-0 flex-col items-center justify-center rounded-xl bg-[#fbfcfd] p-2 dark:bg-paper-dark"><MiniPlan p={hero} floor={i} w={hero.floors.length > 1 ? 300 : 560} h={hero.floors.length > 1 ? 280 : 300} detail /><span className="text-xs font-semibold text-ink-soft dark:text-slate-400">{f.name}</span></div>)}</div>}
+            </div>
+            {hero && heroTab === '3d' && <div className={`grid gap-2 ${hero.floors.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>{hero.floors.map((f, i) => <button key={f.id} onClick={() => setHeroTab('2d')} className="flex items-center gap-2 rounded-xl bg-[#fbfcfd] p-1.5 text-left dark:bg-paper-dark"><span className="w-[110px] flex-none"><MiniPlan p={hero} floor={i} w={110} h={70} /></span><span className="text-xs font-semibold text-ink-soft dark:text-slate-400">{f.name}<br />{f.rooms.length} {L('өрөө', 'rooms')}</span></button>)}</div>}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-ink-soft dark:text-slate-400">{L('Чирж эргүүлнэ · шоо дээр дарвал өөр байшин', 'Drag to turn · press the dice for another house')}</span>
+              <button onClick={() => hero && start(hero)} disabled={!hero} className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-ink px-4 font-bold text-white hover:bg-black disabled:opacity-50 dark:bg-slate-100 dark:text-ink"><Icon n="edit" size={18} />{L('Энэ байшинг засах', 'Edit this house')}</button>
+            </div>
+          </div>
         </section>
 
         <section id="templates" className="flex flex-col gap-4 pb-10">
           <div className="flex flex-wrap items-end justify-between gap-2"><h2 className="text-2xl font-extrabold tracking-tight">{t('templates')}</h2><span className="text-sm text-ink-soft dark:text-slate-400">{L('Бүгд үнэгүй · нээгээд дуртайгаараа засна', 'All free · open one and change anything')}</span></div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {samples.map(({ s: tp, p: pp }) => (
+            {(allSamples ? samples : samples.filter(({ s: x }) => ['sL', 'sG', 'sW'].includes(x.key))).map(({ s: tp, p: pp }) => (
               <button key={tp.key} onClick={() => start(tp.make())} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-white text-left transition hover:border-accent dark:border-line-dark dark:bg-panel-dark">
                 <span className="flex justify-center border-b border-line bg-[#f8fafc] p-1 dark:border-line-dark dark:bg-paper-dark"><MiniPlan p={pp} w={300} h={200} /></span>
                 <span className="flex flex-col gap-1 px-4 py-3"><b className="text-[15px]">{tp.title()}</b><span className="text-[13px] text-ink-soft dark:text-slate-400">{tp.desc()}</span></span>
@@ -93,6 +117,7 @@ export default function HomeScreen() {
               <Icon n="wand" size={28} /><b className="text-[15px]">{L('Өөрийн хэмжээгээр үүсгэх', 'Make one to your size')}</b><span className="text-[13px] text-ink-soft dark:text-slate-400">{L('Өргөн, гүн, өрөөний тоо, хэв маяг', 'Width, depth, rooms, style')}</span>
             </button>
           </div>
+          <button onClick={() => setAllSamples(!allSamples)} className="mx-auto inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-line bg-white px-5 font-bold hover:bg-paper dark:border-line-dark dark:bg-panel-dark dark:hover:bg-paper-dark">{allSamples ? L('Цөөн харуулах', 'Show fewer') : L(`Бүх загварыг харах (${samples.length})`, `Show all designs (${samples.length})`)}<Icon n="down" size={18} className={allSamples ? 'rotate-180' : ''} /></button>
         </section>
 
         <section className="flex flex-col gap-4 pb-10">

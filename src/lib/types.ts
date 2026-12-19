@@ -86,6 +86,9 @@ export interface Project {
   costs: Costs;
   tech: Tech;
   spec?: Spec;
+  heat?: { fuel: string; coal: number; elec: number; district: number; tIn: number; ach: number };
+  site?: Site;
+  build?: { start: number; crews: number; years: number };
   /** Roof pieces for houses made of several blocks (wings); absent = one roof over the top floor */
   roofBlocks?: { x0: number; y0: number; x1: number; y1: number; level: number }[];
   style?: string;
@@ -96,7 +99,7 @@ export interface Project {
 export type SelKind = 'item' | 'wall' | 'opening' | 'room';
 export interface Sel { kind: SelKind; id: string }
 export type Tool = 'select' | 'wall' | 'room' | 'door' | 'window' | 'pan';
-export type View = 'plan' | '3d' | 'cost' | 'draw' | 'spec';
+export type View = 'plan' | 'site' | '3d' | 'cost' | 'draw' | 'spec';
 export type Lang = 'mn' | 'en';
 
 /** Construction specification for Mongolian conditions (indicative values, editable) */
@@ -108,3 +111,7 @@ export interface Spec {
   heating: string;    // HEATING key
   window: string;     // WINDOWS key
 }
+
+/** Land plot (хашаа) around the house, in the same coordinates as the floor plans */
+export interface SiteItem { id: string; type: string; x: number; y: number; w: number; d: number; rot: number }
+export interface Site { x0: number; y0: number; w: number; d: number; items: SiteItem[] }

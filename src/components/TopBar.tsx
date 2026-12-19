@@ -14,7 +14,7 @@ import { toDXF, toOBJ, toGLB, toXLSX } from '@/lib/exports';
 import { useIssues } from './SpecView';
 
 const TOOLS: [Tool, string, Key, string][] = [['select', 'sel', 'tSelect', 'V'], ['wall', 'wall', 'tWall', 'W'], ['room', 'room', 'tRoom', 'R'], ['door', 'door', 'tDoor', 'D'], ['window', 'win', 'tWindow', 'N'], ['pan', 'pan', 'tPan', 'H']];
-const VIEWS: [View, string, Key][] = [['plan', 'home', 'v2d'], ['3d', 'cube', 'v3d'], ['cost', 'coin', 'vCost'], ['draw', 'sheet', 'vDraw'], ['spec', 'check', 'vSpec']];
+const VIEWS: [View, string, Key][] = [['plan', 'home', 'v2d'], ['site', 'fence', 'vSite'], ['3d', 'cube', 'v3d'], ['cost', 'coin', 'vCost'], ['draw', 'sheet', 'vDraw'], ['spec', 'check', 'vSpec']];
 
 export default function TopBar() {
   const p = useEditor((s) => s.project)!;
@@ -92,7 +92,7 @@ export function MobileTabs() {
   return (
     <nav className="flex h-16 flex-none items-center justify-around border-t border-line bg-white dark:border-line-dark dark:bg-panel-dark md:hidden" aria-label="Views">
       {VIEWS.map(([k, ic, lab]) => (
-        <button key={k} type="button" onClick={() => setView(k)} aria-pressed={view === k} className={`flex min-h-[48px] min-w-[64px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${view === k ? 'text-accent' : 'text-ink-soft dark:text-slate-400'}`}><span className="relative"><Icon n={ic} size={22} />{k === 'spec' && <span className="absolute -right-2 -top-1"><IssueDot /></span>}</span>{t(lab)}</button>
+        <button key={k} type="button" onClick={() => setView(k)} aria-pressed={view === k} className={`flex min-h-[48px] min-w-[52px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${view === k ? 'text-accent' : 'text-ink-soft dark:text-slate-400'}`}><span className="relative"><Icon n={ic} size={22} />{k === 'spec' && <span className="absolute -right-2 -top-1"><IssueDot /></span>}</span>{t(lab)}</button>
       ))}
     </nav>
   );

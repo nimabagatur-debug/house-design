@@ -1,0 +1,13 @@
+// Footnote sources for figures used in the app. Numbers are stable; show them with <Fn n={…}/>.
+export interface Source { n: number; mn: string; en: string; url: string }
+export const SOURCES: Source[] = [
+  { n: 1, mn: 'Улаанбаатарын халаалтын градус-хоног ойролцоогоор 5,800 (preprints.org, 2026); Монголд дунджаар 6,200-аас дээш (MDPI Sustainability, 2023).', en: 'Ulaanbaatar heating degree-days about 5,800 (preprints.org, 2026); over 6,200 on average in Mongolia (MDPI Sustainability, 2023).', url: 'https://www.preprints.org/manuscript/202602.1008/v1' },
+  { n: 2, mn: 'Улаанбаатарын сарын дундаж температур (Meteostat, climate-data.org).', en: 'Ulaanbaatar monthly mean temperatures (Meteostat, climate-data.org).', url: 'https://en.climate-data.org/asia/mongolia/ulaanbaatar/ulaanbaatar-490/' },
+  { n: 3, mn: 'Халаалтын улирал 9-р сарын 15-аас 5-р сарын 15 хүртэл (MDPI Sustainability, 2023).', en: 'Heating season 15 September – 15 May (MDPI Sustainability, 2023).', url: 'https://mdpi.com/2071-1050/15/13/10598' },
+  { n: 4, mn: 'Гэр хорооллын айлын 21:00–09:00 цагийн цахилгааны хэрэглээг 1,500 кВт.ц хүртэл хөнгөлнө; 2027.03.31 хүртэл (ikon.mn, УБЦТС, 2026.12).', en: 'Ger-district households get a night tariff discount for 21:00–09:00 use up to 1,500 kWh, until 31 March 2027 (ikon.mn, UBEDN, Dec 2026).', url: 'https://ikon.mn/n/3rfc' },
+  { n: 5, mn: 'БНбД 23-02-09 «Барилгын дулаан хамгаалалт» — мөрдөгдөж буй хувилбарыг шалгана уу (legalinfo.mn).', en: 'БНбД 23-02-09 "Thermal protection of buildings" — check the version in force (legalinfo.mn).', url: 'https://legalinfo.mn/mn/detail?lawId=7576' },
+  { n: 6, mn: 'Хөрс 3–4 м хүртэл хөлддөг (ШУТИС, PIARC). Тухайн газрын гүнийг геотехникийн судалгаагаар тогтооно.', en: 'Ground freezes to 3–4 m (MUST, PIARC). Set the depth for your site from a geotechnical survey.', url: 'https://www.piarc.org/ressources/documents/507,2-10-Eng.pdf' },
+  { n: 7, mn: 'Монголын нутаг дэвсгэрийн 63% нь мөнх цэвдэгтэй (ШУТИС, 2015).', en: 'Permafrost covers 63% of Mongolia (MUST, 2015).', url: 'https://members.cgs.ca/documents/conference2015/GeoQuebec/papers/292.pdf' },
+  { n: 8, mn: 'Ханш: 2026.12.15-нд 1 USD ≈ 3,616 ₮ (exchangerate.guru). Апп дотор өөрчилж болно.', en: 'Rate: 1 USD ≈ 3,616 ₮ on 15 Dec 2026 (exchangerate.guru). You can change it in the app.', url: 'https://exchangerate.guru/usd/mnt/' },
+  { n: 9, mn: 'Материал, түлшний үнэ нь жишээ — нийлүүлэгчийнхээ үнээр солино уу. 2026–2027 оны улиралд нийслэлд хагас коксон болон шахмал түлш худалдаалж байна (gogo.mn).', en: 'Material and fuel prices are samples — enter your supplier\'s prices. Semi-coke and briquette fuel is sold in the capital for the 2026–2027 season (gogo.mn).', url: 'https://gogo.mn/r/345410' },
+];

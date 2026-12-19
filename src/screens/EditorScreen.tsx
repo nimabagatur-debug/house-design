@@ -21,6 +21,7 @@ const View3D = dynamic(() => import('@/components/View3D'), { ssr: false, loadin
 const CostView = dynamic(() => import('@/components/CostView'), { ssr: false });
 const DrawingsView = dynamic(() => import('@/components/DrawingsView'), { ssr: false });
 const SpecView = dynamic(() => import('@/components/SpecView'), { ssr: false });
+const SiteView = dynamic(() => import('@/components/SiteView'), { ssr: false });
 
 function Loading() { return <div className="absolute inset-0 grid place-items-center text-sm font-semibold text-ink-soft">{t('loading3d')}</div>; }
 
@@ -78,6 +79,7 @@ export default function EditorScreen({ id }: { id: string }) {
           {view === 'cost' && <CostView />}
           {view === 'draw' && <DrawingsView />}
           {view === 'spec' && <SpecView />}
+          {view === 'site' && <SiteView />}
         </main>
         {view === 'plan' && (
           <aside className={`${rightOpen ? 'block' : 'hidden'} absolute inset-y-0 right-0 z-30 w-[310px] max-w-[88vw] overflow-y-auto border-l border-line bg-white shadow-2xl dark:border-line-dark dark:bg-panel-dark lg:static lg:block lg:shadow-none`} aria-label="Properties">

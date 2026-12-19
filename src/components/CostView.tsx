@@ -7,6 +7,8 @@ import { takeoff, GRP_NAME, MATS } from '@/lib/materials';
 import { L } from '@/lib/i18n';
 import { toXLSX } from '@/lib/exports';
 import { fmtArea } from '@/lib/units';
+import { Fn, Footnotes } from './Footnotes';
+import BuildPlan from './BuildPlan';
 import { projectArea, defCosts } from '@/lib/project';
 import { Btn, download, safeName } from './ui';
 import { Icon } from './Icon';
@@ -58,7 +60,7 @@ export default function CostView() {
                 <div className="flex items-center gap-1 rounded-xl bg-paper p-1 dark:bg-paper-dark" role="group" aria-label={L('Мөнгөн тэмдэгт', 'Currency')}>
                   {(['MNT', 'USD'] as const).map((c) => <button key={c} onClick={() => mutate((P) => { P.costs.currency = c; })} aria-pressed={(C.currency || 'MNT') === c} className={`rounded-lg px-3 py-1.5 text-sm font-bold ${(C.currency || 'MNT') === c ? 'bg-white shadow-sm dark:bg-panel-dark' : 'text-ink-soft dark:text-slate-400'}`}>{c === 'MNT' ? '₮' : '$'}</button>)}
                 </div>
-                {C.currency === 'USD' && <label className="flex items-center gap-1.5 rounded-xl border border-line px-2.5 text-xs font-semibold text-ink-soft dark:border-line-dark">1 $ =<input type="number" defaultValue={C.rate || DEFAULT_RATE} key={'rate' + rev} onBlur={(e) => { const v = Math.max(1, parseFloat(e.target.value) || DEFAULT_RATE); mutate((P) => { P.costs.rate = v; }); }} className="w-20 bg-transparent py-2 text-right text-sm font-bold text-ink outline-none dark:text-slate-100" aria-label={L('Ханш', 'Exchange rate')} />₮</label>}
+                {C.currency === 'USD' && <label className="flex items-center gap-1.5 rounded-xl border border-line px-2.5 text-xs font-semibold text-ink-soft dark:border-line-dark">1 $ =<input type="number" defaultValue={C.rate || DEFAULT_RATE} key={'rate' + rev} onBlur={(e) => { const v = Math.max(1, parseFloat(e.target.value) || DEFAULT_RATE); mutate((P) => { P.costs.rate = v; }); }} className="w-20 bg-transparent py-2 text-right text-sm font-bold text-ink outline-none dark:text-slate-100" aria-label={L('Ханш', 'Exchange rate')} />₮<Fn n={8} /></label>}
                 <Btn kind="primary" onClick={xlsx}><Icon n="dl" size={18} />Excel (.xlsx)</Btn>
                 <Btn onClick={() => download(URL.createObjectURL(new Blob([csv()], { type: 'text/csv' })), safeName(p.name) + '-cost.csv')}><Icon n="dl" size={18} />{t('downloadCsv')}</Btn>
                 <Btn onClick={async () => { try { await navigator.clipboard.writeText(rows().map((r) => r.join('\t')).join('\n')); toast(t('copied')); } catch { /* blocked */ } }}><Icon n="copy" size={18} />{t('copyTable')}</Btn>
@@ -94,7 +96,7 @@ export default function CostView() {
           </section>
           <section className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-5 dark:border-line-dark dark:bg-panel-dark">
             <div className="flex flex-wrap items-end justify-between gap-2">
-              <div><h2 className="text-[17px] font-extrabold">{L('Материалын тооцоо', 'Material take-off')}</h2>
+              <div><h2 className="text-[17px] font-extrabold">{L('Материалын тооцоо', 'Material take-off')}<Fn n={9} /></h2>
                 <p className="text-xs text-ink-soft dark:text-slate-400">{L('Зураг болон «Үзүүлэлт» хэсгийн хананы системээс тооцсон гол материалууд. Үнэ нь жишээ — нийлүүлэгчийнхээ үнээр солино уу.', 'Main materials worked out from the plan and the wall system under Specs. Prices are samples — enter your supplier\'s prices.')}</p></div>
               <b className="text-lg">{money(M.total)}</b>
             </div>
@@ -122,6 +124,8 @@ export default function CostView() {
             {C.mat && Object.keys(C.mat).length > 0 && <div><Btn onClick={() => mutate((P) => { P.costs.mat = {}; })}>{L('Материалын үнийг анхны болгох', 'Reset material prices')}</Btn></div>}
             <p className="text-xs text-ink-soft dark:text-slate-400">{L(`Хаягдал: тоосго, блок +5%. Арматур: бетоны м³ тутамд 60–90 кг. ${MATS.length} төрлийн материал.`, `Waste: bricks and blocks +5%. Rebar: 60–90 kg per m³ of concrete. ${MATS.length} material types.`)}</p>
           </section>
+          <BuildPlan />
+          <Footnotes ids={[8, 9]} />
         </div>
         <aside className="flex h-fit flex-col gap-3 rounded-2xl border border-line bg-white p-5 dark:border-line-dark dark:bg-panel-dark">
           <h2 className="text-[17px] font-extrabold">{t('unitPrices')}</h2>

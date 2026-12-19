@@ -27,6 +27,24 @@ function sym(c,type,w,d,col,s){
  const E=(cx,cy,rx,ry,f)=>{c.beginPath();c.ellipse(cx,cy,Math.max(Math.abs(rx),.5),Math.max(Math.abs(ry),.5),0,0,Math.PI*2);if(f){c.fillStyle=f;c.fill()}c.stroke()};
  const L=(a,b,e,f)=>{c.beginPath();c.moveTo(a,b);c.lineTo(e,f);c.stroke()};
  switch(type){
+ case'avdar':{R(x,y,W,Dp,2,col);c.strokeStyle='#f0c24b';c.lineWidth=1.4;R(x+W*.08,y+Dp*.15,W*.84,Dp*.7,2);E(0,0,W*.12,Dp*.18);c.lineWidth=1;break}
+ case'altar':{R(x,y,W,Dp,2,col);c.strokeStyle='#f0c24b';R(x+W*.1,y+Dp*.2,W*.8,Dp*.6,2);L(0,y+Dp*.2,0,y+Dp*.8);break}
+ case'low_table':{R(x,y,W,Dp,4,col);c.strokeStyle='#f0c24b';R(x+W*.1,y+Dp*.15,W*.8,Dp*.7,3);break}
+ case'stool':E(0,0,W/2,Dp/2,col);break;
+ case'ger_bed':{R(x,y,W,Dp,2,col);R(x+W*.08,y+Dp*.06,W*.84,Dp*.16,3,'#ffffff');R(x+W*.05,y+Dp*.28,W*.9,Dp*.68,2,'#e9d7b4');break}
+ case'khoimor_rug':{R(x,y,W,Dp,2,col);c.strokeStyle='#f0c24b';R(x+W*.06,y+Dp*.08,W*.88,Dp*.84,2);E(0,0,W*.18,Dp*.18);break}
+ case'ger_stove':{R(x,y,W,Dp,3,col);E(0,-Dp*.3,W*.16,W*.16,'#777');for(let i=-1;i<=1;i++)E(i*W*.22,Dp*.12,W*.09,W*.09);break}
+ case'coal_boiler':{R(x,y,W,Dp,3,col);E(0,-Dp*.25,W*.15,W*.15,'#888');R(x+W*.15,y+Dp*.45,W*.7,Dp*.35,2,'#3a3a3a');break}
+ case'radiator':case'elec_heater':case'heat_store':{R(x,y,W,Dp,2,col);const n=Math.max(3,Math.round(W/(4)));for(let i=1;i<n;i++)L(x+W*i/n,y,x+W*i/n,y+Dp);break}
+ case'water_heater':E(0,0,W/2,Dp/2,col),E(0,0,W*.15,Dp*.15,'#c33');break;
+ case'sauna_heater':{R(x,y,W,Dp,3,col);for(let i=0;i<6;i++)E(x+W*(.2+.3*(i%3)),y+Dp*(.3+.4*Math.floor(i/3)),W*.08,W*.08,'#888');break}
+ case'bunk_bed':{R(x,y,W,Dp,3,'#f7f4ee');R(x+W*.08,y+Dp*.05,W*.84,Dp*.12,3,'#fff');R(x+W*.03,y+Dp*.22,W*.94,Dp*.74,2,col);L(x,y,x+W,y+Dp);L(x+W,y,x,y+Dp);break}
+ case'crib':{R(x,y,W,Dp,3,col);const n=8;for(let i=1;i<n;i++)L(x+W*.08,y+Dp*i/n,x+W*.92,y+Dp*i/n);break}
+ case'kids_desk':case'toy_box':case'shoe_cabinet':R(x,y,W,Dp,3,col);L(x,y+Dp*.5,x+W,y+Dp*.5);break;
+ case'coat_rack':E(0,0,W/2,Dp/2,col);E(0,0,W*.12,Dp*.12,dk);break;
+ case'piano':{R(x,y,W,Dp,2,col);R(x+W*.05,y+Dp*.6,W*.9,Dp*.32,1,'#f5f5f5');for(let i=1;i<14;i++)L(x+W*.05+W*.9*i/14,y+Dp*.6,x+W*.05+W*.9*i/14,y+Dp*.92);break}
+ case'freezer':R(x,y,W,Dp,3,col);R(x+W*.06,y+Dp*.1,W*.88,Dp*.8,3);break;
+ case'sofa_l':{R(x,y,W,Dp*.45,4,dk);R(x+W*.62,y,W*.38,Dp,4,dk);R(x+W*.04,y+Dp*.12,W*.6,Dp*.3,3,col);R(x+W*.66,y+Dp*.12,W*.3,Dp*.84,3,col);break}
  case'bed_double':case'bed_single':{R(x,y,W,Dp,3,'#f7f4ee');R(x,y,W,Dp*.06,2,dk);const n=type==='bed_double'?2:1,g=W*.06,pw=(W-g*(n+1))/n;for(let i=0;i<n;i++)R(x+g+i*(pw+g),y+Dp*.09,pw,Dp*.14,4,'#ffffff');R(x+W*.02,y+Dp*.3,W*.96,Dp*.68,3,col);L(x+W*.02,y+Dp*.39,x+W*.98,y+Dp*.39);break}
  case'sofa':case'armchair':{R(x,y,W,Dp,4,dk);const a=Math.min(W*.14,.18*s),b=Dp*.26;if(type==='sofa'){const n=Math.max(1,Math.round((W-2*a)/(.7*s))),cw=(W-2*a)/n;for(let i=0;i<n;i++)R(x+a+i*cw+1,y+b,cw-2,Dp-b-2,3,col)}else R(x+a+1,y+b,W-2*a-2,Dp-b-2,3,col);break}
  case'coffee_table':case'dining_table':case'desk':R(x,y,W,Dp,3,col);R(x+3,y+3,W-6,Dp-6,2,lt);break;

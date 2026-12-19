@@ -7,6 +7,8 @@ import { STYLES, applyStyle, styleName } from '@/lib/styles';
 import { validate, type Issue } from '@/lib/validate';
 import { Icon } from './Icon';
 import { orientDoorsToExit } from '@/lib/doors';
+import HeatCard from './HeatCard';
+import { Fn, Footnotes } from './Footnotes';
 import { getLang } from '@/lib/i18n';
 
 const card = 'flex flex-col gap-3 rounded-2xl border border-line bg-white p-5 dark:border-line-dark dark:bg-panel-dark';
@@ -63,9 +65,9 @@ export default function SpecView() {
               <label className="flex flex-col gap-1 text-xs font-semibold text-ink-soft dark:text-slate-400">{L('Байршил', 'Region')}
                 <select className={sel} value={rg.key} onChange={(e) => mutate((P) => applyRegion(P, e.target.value))}>{REGIONS.map((r) => <option key={r.key} value={r.key}>{mn ? r.mn : r.en}</option>)}</select></label>
               <div className="grid grid-cols-2 gap-2 rounded-xl bg-paper p-3 text-sm dark:bg-paper-dark">
-                <span className="flex flex-col"><span className="text-xs text-ink-soft dark:text-slate-400">{L('Хөлдөлтийн гүн', 'Frost depth')}</span><b>{rg.frost.toFixed(1)} m</b></span>
+                <span className="flex flex-col"><span className="text-xs text-ink-soft dark:text-slate-400">{L('Хөлдөлтийн гүн', 'Frost depth')}<Fn n={6} /></span><b>{rg.frost.toFixed(1)} m</b></span>
                 <span className="flex flex-col"><span className="text-xs text-ink-soft dark:text-slate-400">{L('Тооцооны хүйтэн', 'Design cold')}</span><b>{rg.tMin} °C</b></span>
-                <span className="col-span-2 text-xs text-ink-soft dark:text-slate-400">{L('Суурийн гүн', 'Footing depth')}: <b className="text-ink dark:text-slate-100">{p.tech.depth.toFixed(1)} m</b>{rg.permafrost ? ' · ' + L('мөнх цэвдэг', 'permafrost') : ''}</span>
+                <span className="col-span-2 text-xs text-ink-soft dark:text-slate-400">{L('Суурийн гүн', 'Footing depth')}: <b className="text-ink dark:text-slate-100">{p.tech.depth.toFixed(1)} m</b>{rg.permafrost ? <>{' · ' + L('мөнх цэвдэг', 'permafrost')}<Fn n={7} /></> : ''}</span>
               </div>
               <label className="flex flex-col gap-1 text-xs font-semibold text-ink-soft dark:text-slate-400 sm:col-span-2">{L('Гадна хананы систем', 'Exterior wall system')}
                 <select className={sel} value={sp.wallSys} onChange={(e) => mutate((P) => applyWallSys(P, e.target.value))}>{WALL_SYS.map((w) => <option key={w.key} value={w.key}>{mn ? w.mn : w.en}</option>)}</select>
@@ -83,10 +85,11 @@ export default function SpecView() {
               <Meter label={L('Гадна хана', 'Exterior wall')} R={wallR(p.tech.layers)} target={TARGET.wallR} />
               <Meter label={L('Дээвэр / тааз', 'Roof / ceiling')} R={roofR(sp.roofIns)} target={TARGET.roofR} />
               <Meter label={L('1-р давхрын шал', 'Ground floor')} R={floorR(sp.floorIns)} target={TARGET.floorR} />
-              <p className="text-xs text-ink-soft dark:text-slate-400">{L('R — дулааны эсэргүүцэл (их байх тусам дулаан). Босоо шугам — GerPrint-ийн зорилтот утга.', 'R — thermal resistance (higher is warmer). The vertical line is GerPrint\'s target value.')}</p>
+              <p className="text-xs text-ink-soft dark:text-slate-400"><Fn n={5} /> {L('R — дулааны эсэргүүцэл (их байх тусам дулаан). Босоо шугам — GerPrint-ийн зорилтот утга.', 'R — thermal resistance (higher is warmer). The vertical line is GerPrint\'s target value.')}</p>
             </div>
           </section>}
 
+          <HeatCard />
           <section className={card}>
             <h2 className="text-[17px] font-extrabold">{L('Хэмжих нэгж', 'Units')}</h2>
             <div className="flex w-fit gap-1 rounded-xl bg-paper p-1 dark:bg-paper-dark">
@@ -94,6 +97,7 @@ export default function SpecView() {
             </div>
             <p className="text-xs text-ink-soft dark:text-slate-400">{L('Зураг, талбай, оруулах талбарууд сонгосон нэгжээр харагдана. Техникийн зураг мм-ээр хэвээр.', 'Plan labels, areas and input fields follow this setting. Technical sheets stay in mm.')}</p>
           </section>
+          <Footnotes ids={[1, 2, 3, 4, 5, 6, 7, 9]} />
         </div>
 
         <aside className={card + ' h-fit'}>
