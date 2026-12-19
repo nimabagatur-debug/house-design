@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { --font-manrope: 'Manrope'; color-scheme: light; }
+.dark { color-scheme: dark; }
+html, body { height: 100%; }
+body { @apply bg-paper text-ink antialiased dark:bg-paper-dark dark:text-slate-100; font-family: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+input[type='number']::-webkit-inner-spin-button { opacity: .4; }
+.grid-bg { background-color: #fbfcfd; background-image: linear-gradient(#eef1f4 1px, transparent 1px), linear-gradient(90deg, #eef1f4 1px, transparent 1px); background-size: 32px 32px; }
+.dark .grid-bg { background-color: #12171c; background-image: linear-gradient(#1a2128 1px, transparent 1px), linear-gradient(90deg, #1a2128 1px, transparent 1px); }
+.sheet svg { width: 100%; height: auto; display: block; background: #fff; border-radius: 8px; }
+#print-area { display: none; }
+@media print {
+  @page { size: A3 landscape; margin: 6mm; }
+  html, body { height: auto; background: #fff !important; }
+  body > *:not(#print-area) { display: none !important; }
+  #print-area { display: block !important; }
+  #print-area svg { width: 100%; height: auto; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

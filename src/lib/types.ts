@@ -1,0 +1,91 @@
+// Shared geometric data model used by the 2D editor, the 3D view, cost and drawings.
+// All lengths are in metres, angles in degrees. Plan coordinates: x to the right, y down.
+
+export type Pt = [number, number];
+
+export interface Wall {
+  id: string;
+  x1: number; y1: number; x2: number; y2: number;
+  thickness: number;
+  height: number;
+  color: string;
+}
+
+export interface Room {
+  id: string;
+  name: string;
+  floor: string; // floor finish colour
+  points: Pt[];
+}
+
+export type OpeningType = 'door' | 'window';
+export interface Opening {
+  id: string;
+  wallId: string;
+  type: OpeningType;
+  t: number;      // centre position along the wall, 0..1
+  width: number;
+  height: number;
+  sill: number;
+  flip: number;   // bit 1 = hinge side, bit 2 = swing side
+}
+
+export interface Item {
+  id: string;
+  type: string;
+  x: number; y: number;
+  rot: number;
+  w: number; d: number; h: number;
+  color: string;
+  elev: number;
+}
+
+export interface Floor {
+  id: string;
+  name: string;
+  height: number;
+  walls: Wall[];
+  rooms: Room[];
+  openings: Opening[];
+  items: Item[];
+}
+
+export type RoofType = 'gable' | 'hip' | 'flat';
+export interface Roof { type: RoofType; pitch: number; overhang: number; color: string; show: boolean }
+
+export type WallLayer = [string, number, string]; // name, mm, material
+export interface Tech {
+  depth: number; frost: number; plinth: number; footW: number; footH: number; fwall: number;
+  basement: boolean; baseH: number; slab: number;
+  layers: WallLayer[];
+  roofLayers: string[]; flatLayers: string[];
+  rafter: string; rafSp: number; sheetW: number;
+}
+
+export interface Costs {
+  wallExt: number; wallInt: number; foundation: number; slab: number; roof: number;
+  door: number; window: number;
+  floors: Record<string, number>;
+  otherFloor: number;
+  furn: Record<string, number>;
+  labour: number; contingency: number;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  defaults: { wallT: number; wallH: number };
+  opts: { grid: boolean; snap: boolean; dims: boolean; tags: boolean };
+  floors: Floor[];
+  cur: number;
+  roof: Roof;
+  costs: Costs;
+  tech: Tech;
+  updatedAt?: string;
+}
+
+export type SelKind = 'item' | 'wall' | 'opening' | 'room';
+export interface Sel { kind: SelKind; id: string }
+export type Tool = 'select' | 'wall' | 'room' | 'door' | 'window' | 'pan';
+export type View = 'plan' | '3d' | 'cost' | 'draw';
+export type Lang = 'mn' | 'en';
