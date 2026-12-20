@@ -4,6 +4,7 @@ import type { Project } from './types';
 import { D2R, centroid, clamp, distSeg, fmtLen, inPoly, opGeom as opGeomF, polyArea, snap05, toLocal, toWorldI, uid, wv, floorBounds } from './geometry';
 import { fmtArea, setUnits } from './units';
 import { exitSwing } from './doors';
+import { drawMEP } from './mepDraw';
 import { PROTO, ROOMCOL, shade, protoName } from './catalog';
 import { opTags as opTagsP, isStair, stairPoly, railSegs, stairDims, stairInfo } from './project';
 import { t } from './i18n';
@@ -169,6 +170,7 @@ export class PlanEngine {
     if (state.opts.grid) this.drawGrid(c);
     c.save(); c.translate(this.view.ox, this.view.oy);
     renderPlan(c, this.view.s);
+    if (state.opts.mep) drawMEP(c, state, state.cur, this.view.s, state.opts.mep);
     this.drawOverlay(c);
     c.restore();
   }

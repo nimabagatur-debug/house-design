@@ -10,37 +10,55 @@ import { Icon } from './Icon';
 const panel = 'flex flex-col gap-3 rounded-2xl border border-line bg-white p-4 dark:border-line-dark dark:bg-panel-dark';
 
 /** Plot planner: fence, house, ger, toilet, well and other outbuildings with distance checks */
+/** change the plot size from its top-left corner; the gate and anything on the right / bottom fence moves along */
+function resizeSite(S: Site, w: number, d: number) {
+  const dw = w - S.w, dd = d - S.d;
+  for (const it of S.items) { if (Math.abs(it.x - (S.x0 + S.w)) < .8) it.x += dw; if (Math.abs(it.y - (S.y0 + S.d)) < .8) it.y += dd; }
+  S.w = w; S.d = d;
+}
+
 export default function SiteView() {
   const p = useEditor((s) => s.project)!, rev = useEditor((s) => s.rev);
   useEditor((s) => s.lang);
   const mutate = useEditor((s) => s.mutate), begin = useEditor((s) => s.begin), end = useEditor((s) => s.end);
   const [sel, setSel] = useState<string | null>(null);
-  const svg = useRef<SVGSVGElement>(null), drag = useRef<{ id: string | 'plot'; dx: number; dy: number; moved: boolean } | null>(null);
+  const svg = useRef<SVGSVGElement>(null), drag = useRef<{ id: string; dx: number; dy: number; moved: boolean; o?: { x0: number; y0: number; w: number; d: number; px: number; py: number; its: Record<string, [number, number]> } } | null>(null), frozen = useRef<string | null>(null);
   useEffect(() => { if (!p.site) mutate((P) => { P.site = defaultSite(P); }, false); }, [p.site, mutate]);
   const site = p.site;
   const issues = useMemo(() => (site ? checkSite(p, site) : []), [p, rev, site]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!site) return null;
-  const M = 3, vb = `${site.x0 - M} ${site.y0 - M - 1} ${site.w + 2 * M} ${site.d + 2 * M + 1}`;
+  const M = 3, vb = frozen.current || `${site.x0 - M} ${site.y0 - M - 1} ${site.w + 2 * M} ${site.d + 2 * M + 1}`;
   const pt = (e: { clientX: number; clientY: number }) => { const s = svg.current!, m = s.getScreenCTM()!.inverse(), q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); return [q.x, q.y]; };
   const snap = (v: number) => Math.round(v * 10) / 10;
   const down = (e: React.PointerEvent, id: string | 'plot') => {
     e.stopPropagation(); (e.target as Element).setPointerCapture?.(e.pointerId);
     const [x, y] = pt(e), it = id === 'plot' ? null : site.items.find((i) => i.id === id);
     drag.current = { id, dx: x - (it ? it.x : site.x0), dy: y - (it ? it.y : site.y0), moved: false };
-    if (id !== 'plot') setSel(id); else setSel(null);
+    if (id.startsWith('h:')) { drag.current.o = { x0: site.x0, y0: site.y0, w: site.w, d: site.d, px: x, py: y, its: Object.fromEntries(site.items.map((i) => [i.id, [i.x, i.y]])) }; frozen.current = vb; }
+    if (id !== 'plot' && !id.startsWith('h:')) setSel(id); else setSel(null);
     begin();
   };
   const move = (e: React.PointerEvent) => {
     const d = drag.current; if (!d) return; const [x, y] = pt(e); d.moved = true;
+    if (d.o) { const o = d.o, h = d.id.slice(2), dx = x - o.px, dy = y - o.py, MIN = 4;
+      mutate((P) => { const S = P.site as Site;
+        if (h.includes('e')) S.w = Math.max(MIN, snap(o.w + dx));
+        if (h.includes('w')) { const w = Math.max(MIN, snap(o.w - dx)); S.x0 = snap(o.x0 + o.w - w); S.w = w; }
+        if (h.includes('s')) S.d = Math.max(MIN, snap(o.d + dy));
+        if (h.includes('n')) { const dd = Math.max(MIN, snap(o.d - dy)); S.y0 = snap(o.y0 + o.d - dd); S.d = dd; }
+        // things standing on a moved fence line (the gate) move with it
+        for (const it of S.items) { const [ix, iy] = o.its[it.id] || [it.x, it.y], near = (a: number, b: number) => Math.abs(a - b) < .8;
+          it.x = near(ix, o.x0 + o.w) && h.includes('e') ? ix + (S.w - o.w) : near(ix, o.x0) && h.includes('w') ? ix + (S.x0 - o.x0) : ix;
+          it.y = near(iy, o.y0 + o.d) && h.includes('s') ? iy + (S.d - o.d) : near(iy, o.y0) && h.includes('n') ? iy + (S.y0 - o.y0) : iy; } }, false); return; }
     mutate((P) => { const S = P.site as Site; if (d.id === 'plot') { S.x0 = snap(x - d.dx); S.y0 = snap(y - d.dy); } else { const it = S.items.find((i) => i.id === d.id); if (it) { it.x = snap(x - d.dx); it.y = snap(y - d.dy); } } }, false);
   };
-  const up = () => { const d = drag.current; drag.current = null; if (d) end(d.moved); };
+  const up = () => { const d = drag.current; drag.current = null; if (frozen.current) { frozen.current = null; } if (d) end(d.moved); };
   const add = (type: string) => { const s = siteProto(type)!, id = uid(); mutate((P) => { const S = P.site as Site; S.items.push({ id, type, x: snap(S.x0 + S.w / 2), y: snap(S.y0 + 3 + s.d / 2), w: s.w, d: s.d, rot: 0 }); }); setSel(id); };
   const cur = site.items.find((i) => i.id === sel);
   const bad = issues.filter((i) => !i.ok), area = site.w * site.d;
   const num = (label: string, v: number, on: (n: number) => void) => (
     <label className="flex flex-col gap-1 text-xs font-semibold text-ink-soft dark:text-slate-400">{label}
-      <span className="flex items-center rounded-xl border border-line bg-paper/60 px-2.5 dark:border-line-dark dark:bg-paper-dark"><input type="number" step={.5} defaultValue={v} key={label + rev} onBlur={(e) => { const n = parseFloat(e.target.value); if (isFinite(n) && n > 0) on(n); }} className="w-full bg-transparent py-2 text-[15px] font-semibold text-ink outline-none dark:text-slate-100" /><span className="text-xs">m</span></span></label>);
+      <span className="flex items-center rounded-xl border border-line bg-paper/60 px-2.5 dark:border-line-dark dark:bg-paper-dark"><input type="number" step={.5} defaultValue={v} key={label + rev} onBlur={(e) => { const n = parseFloat(e.target.value); if (isFinite(n) && n >= 4 && n <= 500 && n !== v) on(Math.round(n * 10) / 10); }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} className="w-full bg-transparent py-2 text-[15px] font-semibold text-ink outline-none dark:text-slate-100" /><span className="text-xs">m</span></span></label>);
   const g = p.floors[0];
   return (
     <div className="absolute inset-0 overflow-auto">
@@ -48,9 +66,14 @@ export default function SiteView() {
         <aside className={panel + ' h-fit'}>
           <h2 className="text-[17px] font-extrabold">{L('Хашаа', 'Plot')}</h2>
           <div className="grid grid-cols-2 gap-2">
-            {num(L('Өргөн', 'Width'), site.w, (n) => mutate((P) => { (P.site as Site).w = n; }))}
-            {num(L('Гүн', 'Depth'), site.d, (n) => mutate((P) => { (P.site as Site).d = n; }))}
+            {num(L('Өргөн', 'Width'), site.w, (n) => mutate((P) => resizeSite(P.site as Site, n, (P.site as Site).d)))}
+            {num(L('Гүн', 'Depth'), site.d, (n) => mutate((P) => resizeSite(P.site as Site, (P.site as Site).w, n)))}
           </div>
+          <div className="flex flex-wrap gap-1.5">
+            {([[20, 25], [25, 28], [30, 33], [35, 40]] as const).map(([w, d]) => (
+              <button key={w + 'x' + d} onClick={() => mutate((P) => resizeSite(P.site as Site, w, d))} className={'rounded-lg border px-2 py-1 text-xs font-semibold ' + (site.w === w && site.d === d ? 'border-accent bg-accent-soft text-accent-dark' : 'border-line hover:bg-paper dark:border-line-dark dark:hover:bg-paper-dark')}>{w}×{d} · {Math.round(w * d)} м²</button>))}
+          </div>
+          <p className="text-[11px] leading-5 text-ink-soft dark:text-slate-400">{L('Тоо оруулаад Enter дарна, эсвэл зураг дээрх хашааны ирмэг, булангийн цэгийг чирж хэмжээг өөрчилнө.', 'Type a size and press Enter, or drag the fence edges and corner dots on the drawing.')}</p>
           <p className="text-sm">{L('Талбай', 'Area')}: <b>{area.toFixed(0)} m²</b> · {(area / 10000).toFixed(3)} {L('га', 'ha')}</p>
           <button onClick={() => mutate((P) => { P.site = defaultSite(P); })} className="rounded-xl border border-line px-3 py-2 text-sm font-bold hover:bg-paper dark:border-line-dark dark:hover:bg-paper-dark">{L('Анхны байдалд оруулах', 'Reset plot')}</button>
           <span className="text-xs font-semibold text-ink-soft dark:text-slate-400">{L('Нэмэх', 'Add')}</span>
@@ -90,6 +113,13 @@ export default function SiteView() {
             {/* failed distances */}
             {bad.filter((i) => i.ids.length > 1).map((i, k) => <g key={k} pointerEvents="none"><line x1={i.p[0]} y1={i.p[1]} x2={i.q[0]} y2={i.q[1]} stroke="#d9480f" strokeWidth={.12} strokeDasharray=".35 .2" /><text x={(i.p[0] + i.q[0]) / 2} y={(i.p[1] + i.q[1]) / 2 - .25} fontSize={.6} textAnchor="middle" fill="#d9480f" fontWeight={700} stroke="#fff" strokeWidth={.12} paintOrder="stroke">{i.d.toFixed(1)} / {i.min} m</text></g>)}
             <g transform={`translate(${site.x0 + site.w + 1.6} ${site.y0 + 1})`}><circle r={1} fill="#fff" stroke="#333" strokeWidth={.06} /><path d="M0 -.85 L.35 .5 L0 .25 L-.35 .5Z" fill="#202932" /><text y={-1.25} fontSize={.6} textAnchor="middle" fontWeight={700}>{L('Х', 'N')}</text></g>
+                      {([['n', site.x0 + site.w / 2, site.y0, 'ns-resize'], ['s', site.x0 + site.w / 2, site.y0 + site.d, 'ns-resize'], ['w', site.x0, site.y0 + site.d / 2, 'ew-resize'], ['e', site.x0 + site.w, site.y0 + site.d / 2, 'ew-resize'],
+              ['nw', site.x0, site.y0, 'nwse-resize'], ['se', site.x0 + site.w, site.y0 + site.d, 'nwse-resize'], ['ne', site.x0 + site.w, site.y0, 'nesw-resize'], ['sw', site.x0, site.y0 + site.d, 'nesw-resize']] as const).map(([h, x, y, cur]) => (
+              <g key={h} onPointerDown={(e) => down(e, 'h:' + h)} style={{ cursor: cur }}>
+                <circle cx={x} cy={y} r={1.1} fill="transparent" />
+                {h.length === 1 ? <rect x={x - (h === 'n' || h === 's' ? .7 : .22)} y={y - (h === 'n' || h === 's' ? .22 : .7)} width={h === 'n' || h === 's' ? 1.4 : .44} height={h === 'n' || h === 's' ? .44 : 1.4} rx={.15} fill="#fff" stroke="#2f6fed" strokeWidth={.1} />
+                  : <circle cx={x} cy={y} r={.38} fill="#fff" stroke="#2f6fed" strokeWidth={.12} />}
+              </g>))}
           </svg>
         </div>
 

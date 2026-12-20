@@ -79,7 +79,7 @@ export interface Project {
   id: string;
   name: string;
   defaults: { wallT: number; wallH: number };
-  opts: { grid: boolean; snap: boolean; dims: boolean; tags: boolean; units?: 'metric' | 'imperial' };
+  opts: { grid: boolean; snap: boolean; dims: boolean; tags: boolean; units?: 'metric' | 'imperial'; mep?: { elec?: boolean; heat?: boolean; vent?: boolean } };
   floors: Floor[];
   cur: number;
   roof: Roof;

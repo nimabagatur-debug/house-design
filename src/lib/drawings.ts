@@ -5,6 +5,7 @@ import { D2R, lvS, wallBounds, polyArea, centroid, toWorldI, opGeom, wv, inPoly 
 import { baseOf as baseOfP, opTypes as opTypesP, opTags, stairInfo, stairShape, roofRects } from './project';
 import { getLang, t, L } from './i18n';
 import { regionOf, wallSysOf } from './specs';
+import { computeMEP } from './mep';
 
 /** Sheet keys: cover, plan0..planN, elev1, elev2, sect, found, wall, roof, roofd, open */
 export type SheetKey = string;
@@ -19,6 +20,9 @@ export function sheetList(P?: Project): [SheetKey, string, string][] {
     ['wall', t('sheetWall'), 'A-41'],
     ...(apt ? [] : [['roof', t('sheetRoof'), 'A-50'], ['roofd', t('sheetRoofD'), 'A-51']] as [string, string, string][]),
     ['open', t('sheetOpen'), 'A-60'],
+    ...FL.map((f, i) => ['elec' + i, L('Цахилгаан · ', 'Electrical · ') + f.name, 'E-1' + i] as [string, string, string]),
+    ...FL.map((f, i) => ['heat' + i, L('Халаалт · ', 'Heating · ') + f.name, 'H-1' + i] as [string, string, string]),
+    ...FL.map((f, i) => ['vent' + i, L('Агааржуулалт · ', 'Ventilation · ') + f.name, 'V-1' + i] as [string, string, string]),
   ];
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -204,7 +208,7 @@ function shOpen(){const types=opTypes();let s=ptitle(60,70,'Door and window sche
  if(types.length>shown.length)s+=tx(60,840,`${types.length-shown.length} more types are listed in the schedule only.`,11,'start','fill="#555"');
  return s}
 
-function buildSheetInner(k){const ent=SHEETS.find(x=>x[0]===k)||SHEETS[0];k=ent[0];const[, n,no]=ent;sheetIdx=SHEETS.indexOf(ent)+1;const body=k==='cover'?shCover():/^plan\d+$/.test(k)?shPlan(+k.slice(4)):k==='elev1'?elevSheet(['S','N']):k==='elev2'?elevSheet(['W','E']):k==='sect'?shSection():k==='found'?shFound():k==='wall'?shWall():k==='roof'?shRoof():k==='roofd'?shRoofD():shOpen();return frame(no,n,body)}
+function buildSheetInner(k){const ent=SHEETS.find(x=>x[0]===k)||SHEETS[0];k=ent[0];const[, n,no]=ent;sheetIdx=SHEETS.indexOf(ent)+1;const body=k==='cover'?shCover():/^plan\d+$/.test(k)?shPlan(+k.slice(4)):k==='elev1'?elevSheet(['S','N']):k==='elev2'?elevSheet(['W','E']):k==='sect'?shSection():k==='found'?shFound():k==='wall'?shWall():k==='roof'?shRoof():k==='roofd'?shRoofD():/^(elec|heat|vent)\d+$/.test(k)?shMep(k.slice(0,4),+k.slice(4)):shOpen();return frame(no,n,body)}
 
 /* ---------- roof quantities + framing/details sheet ---------- */
 function roofQ(){const top=state.floors[state.floors.length-1],b=fBounds(top),ro=state.roof,T=state.tech;if(!b)return null;
@@ -362,6 +366,85 @@ function stairSym(it,X,Y,u,up){let s='';const sh=stairShapeD(it),pts=sh.pts.map(
   path=[W2(-w/2+fw/2,d/2-.15),W2(-w/2+fw/2,-d/2+fw/2),W2(w/2-.2,-d/2+fw/2)]}
  else{const run=d/n;for(let i=1;i<n;i++){const yy=d/2-run*i,[x1,y1]=W2(-w/2,yy),[x2,y2]=W2(w/2,yy);s+=ln(x1,y1,x2,y2,.7)}path=[W2(0,d/2-.15),W2(0,-d/2+.2)]}
  if(up){s+=`<polyline points="${path.map(p=>f2(p[0])+','+f2(p[1])).join(' ')}" fill="none" stroke="#111" stroke-width="1" marker-end="url(#arr)"/>`;const[a0,b0]=path[0];s+=`<circle cx="${f2(a0)}" cy="${f2(b0)}" r="2.6" fill="#111"/>`+tx(a0+6,b0-6,L('ДЭЭШ','UP'),9,'start','font-weight="700"')}
+ return s}
+
+
+/* ================= services sheets: electrical, heating, ventilation ================= */
+let MEPD=null;const mepD=()=>MEPD||(MEPD=computeMEP(P));
+function basePlan(f,X,Y,u){let s='';for(const r of f.rooms)s+=`<polygon points="${r.points.map(p=>f2(X(p[0]))+','+f2(Y(p[1]))).join(' ')}" fill="#fff"/>`;
+ s+=wallPoche(f,X,Y,u).replace(/#f6e3df/g,'#eeeeec').replace(/url\(#h_brick\)/g,'none');for(const o of f.openings)s+=openingSym(f,o,X,Y,u,null);
+ for(const r of f.rooms){const[cx,cy]=centroidD(r.points);s+=tx(X(cx),Y(cy)+22,r.name,8.5,'middle','fill="#999"')}
+ const below=state.floors[state.floors.indexOf(f)-1];if(below)for(const it of below.items)if(isStairI(it)){const pts=stairShapeD(it).pts.map(([a,c])=>toWorldID(it,a,c));s+=`<polygon points="${pts.map(p=>f2(X(p[0]))+','+f2(Y(p[1]))).join(' ')}" fill="none" stroke="#bbb" stroke-dasharray="5 4"/>`}
+ for(const it of f.items)if(isStairI(it))s+=stairSym(it,X,Y,u,false).replace(/stroke="#111"/g,'stroke="#aaa"');
+ return s}
+function frameFor(fi){const B=allBounds()||fBounds(state.floors[fi]),sc=pickScale([50,75,100,150,200],B.w+2,B.h+2,980,700),u=uPer(sc),ox=70+(980-B.w*u)/2-B.x0*u,oy=118+(700-B.h*u)/2-B.y0*u;return{sc,u,X:x=>ox+x*u,Y:y=>oy+y*u}}
+const legendBox=(items,x,y)=>{let s='';for(const[sym,lab]of items){s+=`<g transform="translate(${x+10},${y})">${sym}</g>`+tx(x+30,y+4,lab,10);y+=22}return[s,y]};
+const pl=(pts,X,Y,col,w,dash)=>`<polyline points="${pts.map(p=>f2(X(p[0]))+','+f2(Y(p[1]))).join(' ')}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"${dash?` stroke-dasharray="${dash}"`:''}/>`;
+const SYM={
+ socket:(c='#111')=>`<path d="M-6 3 A6 6 0 0 1 6 3 Z" fill="#fff" stroke="${c}" stroke-width="1.3"/><line x1="0" y1="-3" x2="0" y2="-8" stroke="${c}" stroke-width="1.3"/>`,
+ socket_ip:(c='#111')=>`<path d="M-6 3 A6 6 0 0 1 6 3 Z" fill="${c}" stroke="${c}" stroke-width="1.3"/><line x1="0" y1="-3" x2="0" y2="-8" stroke="${c}" stroke-width="1.3"/>`,
+ socket_32:(c='#111')=>`<rect x="-6" y="-5" width="12" height="10" fill="#fff" stroke="${c}" stroke-width="1.5"/><text y="3.5" font-size="7" text-anchor="middle" font-weight="700" fill="${c}">32</text>`,
+ switch:(c='#111')=>`<circle r="3.5" fill="#fff" stroke="${c}" stroke-width="1.3"/><line x1="2.5" y1="-2.5" x2="9" y2="-9" stroke="${c}" stroke-width="1.3"/>`,
+ light:(c='#111')=>`<circle r="7" fill="#fffbe6" stroke="${c}" stroke-width="1.3"/><path d="M-5 -5 L5 5 M5 -5 L-5 5" stroke="${c}" stroke-width="1.1"/>`,
+ board:()=>`<rect x="-13" y="-7" width="26" height="14" fill="#fff" stroke="#111" stroke-width="1.6"/><path d="M-13 7 L13 -7 L13 7Z" fill="#111"/>`,
+ riser:()=>`<circle r="8" fill="#fff" stroke="#111" stroke-width="1.4"/><circle r="2.5" fill="#111"/>`,
+ supply:()=>`<circle r="8" fill="#e7f1ff" stroke="#1c7ed6" stroke-width="1.6"/><path d="M-4 0 H4 M0 -4 V4" stroke="#1c7ed6" stroke-width="1.8"/>`,
+ extract:()=>`<circle r="8" fill="#ffecec" stroke="#e03131" stroke-width="1.6"/><path d="M-4 0 H4" stroke="#e03131" stroke-width="1.8"/>`,
+};
+const devAt=(d,X,Y,sym)=>`<g transform="translate(${f2(X(d.x))},${f2(Y(d.y))})">${sym}</g>`;
+function sheetTitleFor(kind,fi){const f=state.floors[fi];return(kind==='elec'?L('Цахилгааны план','Electrical plan'):kind==='heat'?L('Халаалтын шугамын план','Heating pipework plan'):L('Агааржуулалт, агаарын урсгалын план','Ventilation and air-flow plan'))+' · '+f.name}
+function shMep(kind,fi){const f=state.floors[fi];if(!fBounds(f))return ptitle(60,70,sheetTitleFor(kind,fi),'')+tx(60,140,'Draw walls first.',13);
+ const M=mepD(),fm=M.floors[fi],{sc,u,X,Y}=frameFor(fi);let s=ptitle(60,70,sheetTitleFor(kind,fi),'Scale 1:'+sc)+basePlan(f,X,Y,u);
+ const LX=1090;let ly=118,lg='';
+ if(kind==='elec'){
+  for(const ln2 of fm.elecLines)s+=pl(ln2.pts,X,Y,ln2.color,1.1,'5 3');
+  for(const d of fm.lights)s+=devAt(d,X,Y,SYM.light());
+  for(const d of fm.switches)s+=devAt(d,X,Y,SYM.switch());
+  for(const d of fm.sockets){s+=devAt(d,X,Y,(SYM[d.kind]||SYM.socket)());if(d.label&&d.kind!=='socket_32')s+=tx(X(d.x)+8,Y(d.y)-6,d.label,7,'start','fill="#555"')}
+  if(fm.board){s+=devAt(fm.board,X,Y,fm.board.kind==='board'?SYM.board():SYM.riser())+tx(X(fm.board.x),Y(fm.board.y)+20,fm.board.label,9,'middle','font-weight="700" stroke="#fff" stroke-width="3" paint-order="stroke"')}
+  // circuits labels near first device
+  const C=M.circuits.filter(c=>c.floor===fi);
+  [lg,ly]=legendBox([[SYM.board(),L('Хуваарилах самбар','Distribution board')],[SYM.riser(),L('Босоо шугам','Riser')],[SYM.socket(),L('Розетк, h=300','Socket, h=300')],[`<g>${SYM.socket()}</g>`,L('Гал тогооны розетк h=1100','Kitchen socket h=1100')],[SYM.socket_ip(),L('Чийгэнд тэсвэртэй IP44','Splash-proof IP44')],[SYM.socket_32(),L('Плитаны розетк 32A','Cooker outlet 32A')],[SYM.switch(),L('Унтраалга, h=900','Switch, h=900')],[SYM.light(),L('Гэрэл (таазны)','Ceiling light')]],LX,ly+20);
+  s+=tx(LX,118,L('Тэмдэглэгээ','Legend'),13,'start','font-weight="700"')+lg;
+  ly+=14;s+=tx(LX,ly,L('Хэлхээний жагсаалт','Circuit schedule'),13,'start','font-weight="700"');ly+=8;
+  const rows=(fi===0?M.circuits.filter(c=>c.floor===0||!state.floors[c.floor]):C).slice(0,16);
+  s+=`<rect x="${LX-4}" y="${ly}" width="282" height="18" fill="#f1f1ee"/>`+tx(LX,ly+13,'№',9.5,'start','font-weight="700"')+tx(LX+34,ly+13,L('Хэлхээ','Circuit'),9.5,'start','font-weight="700"')+tx(LX+212,ly+13,L('Автомат','Breaker'),9.5,'start','font-weight="700"');ly+=18;
+  for(const c of rows){ly+=16;s+=`<line x1="${LX}" y1="${ly-4}" x2="${LX+22}" y2="${ly-4}" stroke="${c.color}" stroke-width="2.4" stroke-dasharray="5 3"/>`+tx(LX+26,ly,c.id,9,'start','font-weight="700"')+tx(LX+54,ly,c.name.length>30?c.name.slice(0,29)+'…':c.name,9)+tx(LX+276,ly,c.amps+'A'+(c.rcd?' +УЗТ':''),9,'end')}
+  ly+=24;const totA=M.circuits.length;s+=tx(LX,ly,L(`Нийт ${totA} хэлхээ. УЗТ — 30 мА гүйдлийн хамгаалалт.`,`${totA} circuits in all. RCD = 30 mA residual-current device.`),9,'start','fill="#555"');
+ }
+ if(kind==='heat'){
+  for(const r of fm.floorHeat){const xs=r.points.map(p=>p[0]),ys=r.points.map(p=>p[1]),x0=Math.min(...xs)+.15,x1=Math.max(...xs)-.15,y0=Math.min(...ys)+.15,y1=Math.max(...ys)-.15;let d=`M${f2(X(x0))} ${f2(Y(y0))}`,k=0;for(let y=y0;y<=y1;y+=.15){d+=` L${f2(X(k%2?x0:x1))} ${f2(Y(y))}`+(y+.15<=y1?` L${f2(X(k%2?x0:x1))} ${f2(Y(y+.15))}`:'');k++}s+=`<path d="${d}" fill="none" stroke="#f08c00" stroke-width=".8" opacity=".8"/>`}
+  for(const ln2 of fm.pipes)s+=pl(ln2.pts,X,Y,ln2.color,2.2);
+  for(const d of fm.radiators){const ux=-d.ny,uy=d.nx,h=d.w/2,a=[d.x-ux*h,d.y-uy*h],b=[d.x+ux*h,d.y+uy*h],o=.08;
+   s+=`<polygon points="${[[a[0]-d.nx*o,a[1]-d.ny*o],[b[0]-d.nx*o,b[1]-d.ny*o],[b[0]+d.nx*o,b[1]+d.ny*o],[a[0]+d.nx*o,a[1]+d.ny*o]].map(p=>f2(X(p[0]))+','+f2(Y(p[1]))).join(' ')}" fill="${d.kind==='towel'?'#fff4e6':'#fff'}" stroke="#c92a2a" stroke-width="1.6"/>`;
+   const n=Math.max(2,Math.round(d.w/.1));for(let i=1;i<n;i++){const t=-h+d.w*i/n;s+=ln(X(d.x+ux*t-d.nx*o),Y(d.y+uy*t-d.ny*o),X(d.x+ux*t+d.nx*o),Y(d.y+uy*t+d.ny*o),.5,'','#c92a2a')}
+   s+=tx(X(d.x+d.nx*.55)+(Math.abs(d.nx)>.5?d.nx*10:0),Y(d.y+d.ny*.55)+3,d.watts+' W',8,'middle','fill="#c92a2a" font-weight="700"')}
+  if(fm.boiler){const b=fm.boiler,h=.35;s+=`<rect x="${f2(X(b.x-h))}" y="${f2(Y(b.y-h))}" width="${f2(2*h*u)}" height="${f2(2*h*u)}" fill="#fff" stroke="#111" stroke-width="1.8"/>`+tx(X(b.x),Y(b.y)+4,'Б',11,'middle','font-weight="800"')+tx(X(b.x),Y(b.y)-h*u-6,b.label+` · ${M.boilerKW} кВт`,9,'middle','font-weight="700" stroke="#fff" stroke-width="3" paint-order="stroke"')+`<circle cx="${f2(X(b.x)+h*u+10)}" cy="${f2(Y(b.y)+8)}" r="5" fill="#fff" stroke="#111"/>`+tx(X(b.x)+h*u+18,Y(b.y)+11,L('насос, тэлэлтийн сав','pump, expansion tank'),8,'start','fill="#555"')}
+  if(fm.riser)s+=devAt(fm.riser,X,Y,SYM.riser())+tx(X(fm.riser.x)+12,Y(fm.riser.y)-10,fm.riser.label,9,'start','font-weight="700"');
+  s+=tx(LX,118,L('Тэмдэглэгээ','Legend'),13,'start','font-weight="700"');
+  [lg,ly]=legendBox([[`<line x1="-10" y1="0" x2="10" y2="0" stroke="#e03131" stroke-width="2.4"/>`,L('Шууд шугам (халуун) Ø20–25','Supply (hot) Ø20–25')],[`<line x1="-10" y1="0" x2="10" y2="0" stroke="#1c7ed6" stroke-width="2.4"/>`,L('Буцах шугам Ø20–25','Return Ø20–25')],[`<rect x="-10" y="-4" width="20" height="8" fill="#fff" stroke="#c92a2a" stroke-width="1.6"/>`,L('Радиатор (цонхны доор), W','Radiator (under window), W')],[`<path d="M-10 -4 L10 -4 L-10 0 L10 0 L-10 4 L10 4" fill="none" stroke="#f08c00"/>`,L('Шалны халаалт (угаалга)','Underfloor heating (bath)')],[`<rect x="-7" y="-7" width="14" height="14" fill="#fff" stroke="#111" stroke-width="1.6"/>`,L('Бойлер / дулааны эх үүсвэр','Boiler / heat source')],[SYM.riser(),L('Босоо хоолой','Riser')]],LX,140);s+=lg;
+  ly+=10;s+=tx(LX,ly,L('Үзүүлэлт','Key figures'),13,'start','font-weight="700"');ly+=20;
+  const rows=[[L('Дулааны ачаалал (нийт)','Heat load (total)'),(M.heatW/1000).toFixed(1)+' kW'],[L('Бойлерын чадал (+20%)','Boiler size (+20%)'),M.boilerKW+' kW'],[L('Энэ давхрын радиатор','Radiators on this floor'),fm.radiators.length+' ш'],[L('Энэ давхрын ачаалал','Load on this floor'),(fm.radiators.reduce((a,d)=>a+d.watts,0)/1000).toFixed(1)+' kW'],[L('Систем','System'),L('2 хоолойт, 70/50 °C','two-pipe, 70/50 °C')]];
+  for(const[a,v]of rows){s+=tx(LX,ly,a,10)+tx(LX+276,ly,v,10,'end','font-weight="700"')+ln(LX,ly+6,LX+276,ly+6,.4,'','#ccc');ly+=20}
+  s+=tx(LX,ly+6,L('Радиаторын хүчин чадлыг өрөөний','Radiator outputs are split from'),9,'start','fill="#555"')+tx(LX,ly+19,L('талбайгаар хуваасан ойролцоо утга.','the heat load by room area (rough).'),9,'start','fill="#555"');
+ }
+ if(kind==='vent'){
+  for(const d of fm.ducts)s+=pl(d.pts,X,Y,d.color,3.2,null).replace('stroke-linejoin','stroke-opacity=".55" stroke-linejoin');
+  for(const a of fm.airArrows){const x=X(a.x),y=Y(a.y),c=Math.cos(a.ang),sn=Math.sin(a.ang);s+=`<g transform="translate(${f2(x)},${f2(y)}) rotate(${f2(a.ang*180/Math.PI)})"><path d="M-10 0 H6 M1 -5 L8 0 L1 5" fill="none" stroke="#2f9e44" stroke-width="2"/></g>`}
+  for(const tm of fm.terminals){s+=devAt(tm,X,Y,SYM[tm.kind]())+tx(X(tm.x),Y(tm.y)+20,tm.flow+' м³/ц',8.5,'middle','font-weight="700" fill="'+(tm.kind==='supply'?'#1c7ed6':'#e03131')+'"')}
+  if(fm.riser2)s+=devAt(fm.riser2,X,Y,`<rect x="-8" y="-8" width="16" height="16" fill="#fff" stroke="#111" stroke-width="1.4"/><path d="M-8 -8 L8 8" stroke="#111"/>`)+tx(X(fm.riser2.x)+12,Y(fm.riser2.y)-10,fm.riser2.label,9,'start','font-weight="700"');
+  if(fm.hrv){const h=fm.hrv,w=.9,d=.6;s+=`<rect x="${f2(X(h.x-w/2))}" y="${f2(Y(h.y-d/2))}" width="${f2(w*u)}" height="${f2(d*u)}" fill="#fff" stroke="#111" stroke-width="1.8"/><path d="M${f2(X(h.x-w/2))} ${f2(Y(h.y-d/2))} L${f2(X(h.x+w/2))} ${f2(Y(h.y+d/2))} M${f2(X(h.x+w/2))} ${f2(Y(h.y-d/2))} L${f2(X(h.x-w/2))} ${f2(Y(h.y+d/2))}" stroke="#111"/>`+tx(X(h.x),Y(h.y+d/2)+14,h.label,9,'middle','font-weight="700" stroke="#fff" stroke-width="3" paint-order="stroke"')}
+  for(const o of fm.outside){const c=o.kind==='fresh'?'#1c7ed6':'#868e96',dir=o.kind==='fresh'?1:-1,x=X(o.x),y=Y(o.y),ux=o.nx*dir,uy=o.ny*dir,x1=x-ux*16,y1=y-uy*16,x2=x+ux*16,y2=y+uy*16,px=-uy,py=ux;
+   s+=`<line x1="${f2(x1)}" y1="${f2(y1)}" x2="${f2(x2-ux*5)}" y2="${f2(y2-uy*5)}" stroke="${c}" stroke-width="2.5"/><path d="M${f2(x2+ux*2)} ${f2(y2+uy*2)} L${f2(x2-ux*7+px*5)} ${f2(y2-uy*7+py*5)} L${f2(x2-ux*7-px*5)} ${f2(y2-uy*7-py*5)}Z" fill="${c}"/>`;
+   const side=o.kind==='fresh'?1:-1,lx=x+o.nx*26+(Math.abs(o.nx)<.5?side*8:0),ly=y+o.ny*26+(Math.abs(o.ny)<.5?side*10:(side>0?0:o.ny*13))+4;s+=tx(lx,ly,o.label,8.5,Math.abs(o.nx)<.5?(side>0?'start':'end'):'middle','font-weight="700" fill="'+c+'"')}
+  for(const a of fm.ac){if(a.kind==='ac_in'){const ux=-a.ny,uy=a.nx,h=.45;s+=`<line x1="${f2(X(a.x-ux*h))}" y1="${f2(Y(a.y-uy*h))}" x2="${f2(X(a.x+ux*h))}" y2="${f2(Y(a.y+uy*h))}" stroke="#0c8599" stroke-width="6" stroke-linecap="round"/>`+tx(X(a.x+a.nx*.5),Y(a.y+a.ny*.5)+3,a.label,8,'middle','fill="#0c8599" font-weight="700"')}else{s+=`<rect x="${f2(X(a.x)-12)}" y="${f2(Y(a.y)-8)}" width="24" height="16" fill="#fff" stroke="#0c8599" stroke-width="1.5"/><circle cx="${f2(X(a.x))}" cy="${f2(Y(a.y))}" r="5.5" fill="none" stroke="#0c8599"/>`+tx(X(a.x),Y(a.y)-12,a.label,7.5,'middle','fill="#0c8599"')}}
+  s+=tx(LX,118,L('Тэмдэглэгээ','Legend'),13,'start','font-weight="700"');
+  [lg,ly]=legendBox([[SYM.supply(),L('Цэвэр агаар өгөх (хуурай өрөө)','Supply air (dry rooms)')],[SYM.extract(),L('Агаар соруулах (нойтон өрөө)','Extract air (wet rooms)')],[`<line x1="-10" y1="0" x2="10" y2="0" stroke="#1c7ed6" stroke-width="3" stroke-opacity=".55"/>`,L('Өгөх суваг Ø125','Supply duct Ø125')],[`<line x1="-10" y1="0" x2="10" y2="0" stroke="#e03131" stroke-width="3" stroke-opacity=".55"/>`,L('Соруулах суваг Ø125','Extract duct Ø125')],[`<path d="M-10 0 H6 M1 -5 L8 0 L1 5" fill="none" stroke="#2f9e44" stroke-width="2"/>`,L('Агаарын урсгал (хаалганы доогуур 10 мм)','Air path (10 mm door undercut)')],[`<rect x="-9" y="-6" width="18" height="12" fill="#fff" stroke="#111" stroke-width="1.5"/><path d="M-9 -6 L9 6 M9 -6 L-9 6" stroke="#111"/>`,L('Рекуператор (дулаан солилцуур)','Heat-recovery unit')],[`<line x1="-9" y1="0" x2="9" y2="0" stroke="#0c8599" stroke-width="6" stroke-linecap="round"/>`,L('Агааржуулагч, дотор блок h=2.2м','Split AC indoor unit h=2.2 m')],[`<rect x="-10" y="-7" width="20" height="14" fill="#fff" stroke="#0c8599" stroke-width="1.5"/>`,L('Агааржуулагч, гадна блок','Split AC outdoor unit')]],LX,140);s+=lg;
+  ly+=10;s+=tx(LX,ly,L('Агаарын тэнцэл','Air balance'),13,'start','font-weight="700"');ly+=20;
+  for(const[a,v]of[[L('Нийт өгөх','Total supply'),M.supply+' м³/ц'],[L('Нийт соруулах','Total extract'),M.extract+' м³/ц'],[L('Дулаан сэргээлт','Heat recovery'),'≈ 80–90 %'],[L('Гадна салхивч хоорондын зай','Gap between outside vents'),'≥ 1.5 м']]){s+=tx(LX,ly,a,10)+tx(LX+276,ly,v,10,'end','font-weight="700"')+ln(LX,ly+6,LX+276,ly+6,.4,'','#ccc');ly+=20}
+  s+=tx(LX,ly+6,L('Хүйтэн агаарыг гаднаас авч, гаргаж буй','Cold outside air is warmed by the'),9,'start','fill="#555"')+tx(LX,ly+19,L('бүлээн агаараар халааж өгнө.','warm air going out, in the unit.'),9,'start','fill="#555"');
+ }
+ s+=northArrow(1040,92)+tx(60,842,L('Үзэл баримтлалын бүдүүвч — инженерийн системийг мэргэжлийн цахилгаанчин, дулааны инженер зохионо.','Concept layout — a licensed electrician / heating & ventilation engineer designs the real systems.'),10.5,'start','fill="#555"');
  return s}
 
 function shPlan(fi){const f=state.floors[fi],b=fBounds(f);let s='';

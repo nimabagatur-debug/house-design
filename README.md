@@ -39,6 +39,23 @@ Free web app for drawing a house plan in 2D, seeing it in 3D, estimating the cos
 
 A-00 cover (key data, room schedule, sheet index, site sketch, notes) · A-1x floor plan per floor (axes, 3 dimension chains, door/window tags, stairs, section line, north arrow) · A-20/A-21 four elevations · A-30 building section through the stairs (foundations, slabs, roof, levels, build-ups) · A-40 foundation · A-41 wall build-up · A-50/A-51 roof · A-60 door & window schedule. **Print all** sends every sheet to one PDF (A3 landscape).
 
+## Building services (concept)
+- `src/lib/mep.ts` builds electrical (board, sockets, switches, lights, circuits), heating (boiler, radiators sized from heat loss, supply/return pipes, bath underfloor) and ventilation (heat-recovery unit, supply/extract terminals, ducts, air paths, split AC) from the plan.
+- 2D editor: right panel → "Building services" layers. Drawings: sheets E-1x, H-1x, V-1x per floor.
+- Concept only — a licensed electrician / heating and ventilation engineer designs the real systems.
+
+## 3D
+- Sky, sun from the south-west with soft shadows, ambient occlusion (Good quality; Fast for phones), steppe and lawn, the plot fence and paths from the gate to the doors.
+- Facade details in the realistic view: base course, window trims and sills, closed front doors, entrance landing and canopy, eaves boards, soffits, gutters, downpipes, a chimney for coal / wood heating; roof and wall colour swatches.
+- Wing roofs: the ridge points into the neighbouring block and a lower roof runs into a higher one, forming valleys; trims are cut where one roof passes under another.
+
+## Furniture models
+- `src/lib/furniture3d.ts`: detailed models built in code for the whole catalogue (cushions, legs, drawers, handles, worktops, taps…), still sized from each item's width / depth / height. Mongolian items use original painted ornament and rug textures drawn in code (`textures.ts`).
+- Soft built-in reflections (RoomEnvironment) so metal and glass read correctly; no downloads.
+
+## Plot
+- Width/depth apply on Enter or when the field loses focus; size presets; drag the fence edges and corners. The gate follows the fence.
+
 ## Run locally
 
 Needs Node.js 18.17+ (20 recommended).

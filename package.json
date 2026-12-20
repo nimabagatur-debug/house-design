@@ -12,6 +12,7 @@
   "dependencies": {
     "@react-three/drei": "9.114.0",
     "@react-three/fiber": "8.17.10",
+    "@react-three/postprocessing": "^2.16.6",
     "@supabase/supabase-js": "2.45.4",
     "fflate": "^0.8.2",
     "konva": "9.3.16",

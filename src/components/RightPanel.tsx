@@ -8,7 +8,7 @@ import { clamp, lvS, opGeom, polyArea, wv } from '@/lib/geometry';
 import { actions } from '@/lib/plan2d';
 import { Btn, Check, ColorField, NumField, Section, SelectField, TextField } from './ui';
 import { Icon } from './Icon';
-import { getLang } from '@/lib/i18n';
+import { getLang, L } from '@/lib/i18n';
 import type { Item, Opening, Room, Wall } from '@/lib/types';
 
 const cm = (m: number) => Math.round(m * 100);
@@ -178,6 +178,12 @@ export default function RightPanel() {
         <Check label={t('snap')} checked={p.opts.snap} onChange={(v) => mutate((P) => { P.opts.snap = v; })} />
         <Check label={t('showDims')} checked={p.opts.dims} onChange={(v) => mutate((P) => { P.opts.dims = v; })} />
         <Check label={t('showTags')} checked={p.opts.tags} onChange={(v) => mutate((P) => { P.opts.tags = v; })} />
+      </Section>
+      <Section title={L('Инженерийн шугам сүлжээ', 'Building services')}>
+        <Check label={L('⚡ Цахилгаан: самбар, розетк, гэрэл', '⚡ Electrical: board, sockets, lights')} checked={!!p.opts.mep?.elec} onChange={(v) => mutate((P) => { P.opts.mep = { ...P.opts.mep, elec: v }; })} />
+        <Check label={L('🔥 Халаалт: бойлер, радиатор, хоолой', '🔥 Heating: boiler, radiators, pipes')} checked={!!p.opts.mep?.heat} onChange={(v) => mutate((P) => { P.opts.mep = { ...P.opts.mep, heat: v }; })} />
+        <Check label={L('🌬 Агааржуулалт: рекуператор, урсгал, AC', '🌬 Ventilation: heat-recovery unit, air flow, AC')} checked={!!p.opts.mep?.vent} onChange={(v) => mutate((P) => { P.opts.mep = { ...P.opts.mep, vent: v }; })} />
+        <p className="mt-1 text-[11px] leading-5 text-ink-soft dark:text-slate-400">{L('Таны планаас автоматаар гарна. Зураг хэсэгт E/H/V хуудсууд бий. Жинхэнэ төслийг мэргэжлийн цахилгаанчин, инженер хийнэ.', 'Generated from your plan. Full sheets E/H/V are in Drawings. A licensed electrician / engineer designs the real systems.')}</p>
       </Section>
       <Section>
         <p className="text-xs leading-6 text-ink-soft dark:text-slate-400"><b className="text-ink dark:text-slate-200">V</b> {t('tSelect')} · <b className="text-ink dark:text-slate-200">W</b> {t('tWall')} · <b className="text-ink dark:text-slate-200">R</b> {t('tRoom')} · <b className="text-ink dark:text-slate-200">D</b> {t('tDoor')} · <b className="text-ink dark:text-slate-200">N</b> {t('tWindow')}<br /><b className="text-ink dark:text-slate-200">Q / E</b> 15° (Shift 90°) · <b className="text-ink dark:text-slate-200">F</b> {t('flipSwing')} · <b className="text-ink dark:text-slate-200">Ctrl+D</b> {t('duplicate')}<br /><b className="text-ink dark:text-slate-200">Ctrl+Z / Ctrl+Y</b> {t('undo')} / {t('redo')} · <b className="text-ink dark:text-slate-200">Space</b> + drag</p>
